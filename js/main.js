@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buildAtlas, blockIcon, TS, COLS, T } from './atlas.js';
+import { buildAtlas, atlasMips, blockIcon, TS, COLS, T } from './atlas.js';
 import { World, W, H, SEA, CH, NCH, B, BLOCKS } from './world.js';
 import { makeSky, makeSnow, makeSeaPlane, spriteSheet, Particles, Debris, makeWishStar, haloTexture } from './scene.js';
 import { Trainer, Creature, Dragon, SPECIES } from './entities.js';
@@ -12,6 +12,7 @@ import { SkinChar, NPC, loadSkin, loadSkinP } from './chars.js';
 import { Chaser, CHASERS } from './chasers.js';
 import { mulberry32 } from './noise.js';
 import { Extras } from './extras.js';
+import { terrainMaterial, glowMaterial, makeLit, lightAt, gradeOutput, horizonColor, GroundMarks, fx } from './shading.js';
 import { CONFIG } from './config.js';
 import * as API from './api.js';
 
@@ -44,13 +45,15 @@ const camera = new THREE.PerspectiveCamera(62, 1, .1, 900);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .55, .5, .93);
-composer.addPass(bloom); composer.addPass(new OutputPass());
+const outPass = new OutputPass(); gradeOutput(outPass); composer.addPass(bloom); composer.addPass(outPass);
 let quality = store.get('gfx', 'medium'); // Low / Medium / High: Medium by default, change it on the title screen or in Settings
 function applyQuality() {
   const dpr = devicePixelRatio || 1;
   const pr = quality === 'high' ? Math.min(2, dpr) : quality === 'medium' ? Math.min(1.35, dpr) : Math.min(.85, dpr);
   renderer.setPixelRatio(pr); composer.setPixelRatio(pr);
   bloom.enabled = quality !== 'low';
+  terrainMat.defines = quality === 'low' ? {} : quality === 'medium' ? { FANCY: 1 } : { FANCY: 1, RELIEF: 1 }; terrainMat.needsUpdate = true;
+  const aa = quality === 'high' ? 2 : 0; for (const rt of [composer.renderTarget1, composer.renderTarget2]) if (rt.samples !== aa) { rt.samples = aa; rt.dispose(); } // smooth block edges on High
   renderer.shadowMap.enabled = quality !== 'low';
   moon.shadow.mapSize.set(quality === 'high' ? 2048 : 1024, quality === 'high' ? 2048 : 1024);
   if (moon.shadow.map) { moon.shadow.map.dispose(); moon.shadow.map = null; }
@@ -75,15 +78,11 @@ function resize() {
 // ---------------------------------------------------------------- textures & lights
 const atlasCanvas = buildAtlas(11);
 const atlasTex = new THREE.CanvasTexture(atlasCanvas);
-atlasTex.magFilter = THREE.NearestFilter; atlasTex.minFilter = THREE.NearestFilter; atlasTex.colorSpace = THREE.SRGBColorSpace; atlasTex.generateMipmaps = false;
-const terrainMat = new THREE.MeshLambertMaterial({ map: atlasTex, vertexColors: true });
-terrainMat.onBeforeCompile = sh => {
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 blight; varying vec3 vBlight;').replace('#include <color_vertex>', '#include <color_vertex>\nvBlight = blight;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBlight;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vBlight * diffuseColor.rgb;');
-};
-const glowMat = new THREE.MeshBasicMaterial({ map: atlasTex, color: new THREE.Color(1.7, 1.55, 1.5) });
+atlasTex.magFilter = THREE.NearestFilter; atlasTex.minFilter = THREE.NearestMipmapLinearFilter; atlasTex.colorSpace = THREE.SRGBColorSpace; atlasTex.generateMipmaps = false;
+atlasTex.mipmaps = atlasMips(atlasCanvas);
+const terrainMat = terrainMaterial(atlasTex), glowMat = glowMaterial(atlasTex);
 
-const hemi = new THREE.HemisphereLight(0x8090ff, 0x2a2244, 1.15); scene.add(hemi);
+const hemi = new THREE.HemisphereLight(0x8090ff, 0x4a3f78, 1.15); scene.add(hemi);
 const moon = new THREE.DirectionalLight(0xb4c2ff, 2.0);
 moon.castShadow = true; moon.shadow.bias = -0.0006; moon.shadow.normalBias = .04;
 Object.assign(moon.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 220 });
@@ -97,7 +96,7 @@ scene.fog = new THREE.FogExp2(0x1d1a44, .0105);
 const sprites = spriteSheet();
 const parts = new Particles(sprites.tex, 2200, true); scene.add(parts.points);
 const partsN = new Particles(sprites.tex, 400, false); scene.add(partsN.points);
-const halo = haloTexture();
+const halo = haloTexture(), marks = new GroundMarks(scene);
 const logoImg = new Image(); logoImg.src = 'img/logo-winter.webp';
 const logoTex = new THREE.Texture(logoImg); logoTex.colorSpace = THREE.SRGBColorSpace;
 logoImg.onload = () => { logoTex.needsUpdate = true; bannerTex.userData.draw(); boardTexs.forEach(t => t.userData.draw()); };
@@ -201,7 +200,7 @@ function newWorld(s) {
   signs.forEach(o => scene.remove(o)); signs = [];
   if (dragon) scene.remove(dragon.root);
   if (seaPlane) scene.remove(seaPlane);
-  world = new World(s); world.generate(); world.dirty.clear(); remeshQueue = [];
+  marks.clear(); world = new World(s); world.generate(); world.dirty.clear(); remeshQueue = [];
   for (let cz = 0; cz < NCH; cz++) for (let cx = 0; cx < NCH; cx++) buildChunk(cx, cz);
   seaPlane = makeSeaPlane(atlasCanvas, TS, T.ICE, COLS); scene.add(seaPlane);
   world.stars.forEach(s => { const o = makeWishStar(halo); o.position.set(s.x, s.y, s.z); o.userData.s = s; scene.add(o); starObjs.push(o); });
@@ -246,7 +245,7 @@ function boardTexture(title, sub, icon) {
     g.fillStyle = '#ffe9a8'; g.textAlign = 'left'; let fs = 44; g.font = `900 ${fs}px Nunito, sans-serif`;
     while (fs > 22 && Math.max(...title.split('\n').map(l => g.measureText(l).width)) > 290) { fs -= 2; g.font = `900 ${fs}px Nunito, sans-serif`; }
     title.split('\n').forEach((l, i) => g.fillText(l, 190, 120 + i * 48));
-    g.fillStyle = '#d9c9ff'; g.font = '800 24px Nunito, sans-serif'; g.fillText(sub, 190, 130 + title.split('\n').length * 48);
+    g.fillStyle = '#d9c9ff'; let ss = 24; g.font = `800 ${ss}px Nunito, sans-serif`; while (ss > 14 && g.measureText(sub).width > 300) { ss--; g.font = `800 ${ss}px Nunito, sans-serif`; } g.fillText(sub, 190, 130 + title.split('\n').length * 48);
     g.fillStyle = '#ffffff'; g.font = '800 22px Nunito, sans-serif'; g.textAlign = 'center'; g.fillText(isTouch ? 'Walk up and tap \u2726 to read' : 'Walk up and press E to read', 256, 290);
     t.needsUpdate = true;
   };
@@ -337,6 +336,7 @@ function dressVillage() {
     addBanner(x, world.spawn.y, z, Math.atan2(x - v.x - .5, z - v.z - .5));
   }
   scatterSigns();
+  for (const b of world.border || []) if (b.board) addBoard({ x: b.bx, z: b.bz, y: b.y, yaw: b.yaw }, { title: b.board[0], sub: b.board[1], tab: 'credits' });
   // floating emblem above the great tree
   emblem = new THREE.Group();
   const em = new THREE.Sprite(new THREE.SpriteMaterial({ map: logoTex, transparent: true, depthWrite: false, fog: false })); em.scale.set(12, 12, 1); emblem.add(em);
@@ -661,7 +661,7 @@ function updateHunters(dt) {
   let nearest = 1e9, nc = null;
   for (const c of chasers) {
     const got = c.update(dt, time, { player: p, world, mul, turn, found, abilities: (impossible || found >= 3) && !playerSafe, fx: hunterFx, cdMul, noPause: impossible, burrowAt: impossible ? IMP.burrowAt : 9 });
-    if (c.stepped) { c.stepped = false; const sd = c.pos.distanceTo(p); if (sd < 42) { soundAt(c.pos, () => sound.hunterStep(c.type, Math.pow(1 - sd / 42, 1.4))); if (window.__g) window.__steps = (window.__steps || 0) + 1; } }
+    if (c.stepped) { c.stepped = false; const sd = c.pos.distanceTo(p); if (sd < 42) marks.print(world, c.pos, c.yaw, c.foot = -(c.foot || 1), 2); if (sd < 42) { soundAt(c.pos, () => sound.hunterStep(c.type, Math.pow(1 - sd / 42, 1.4))); if (window.__g) window.__steps = (window.__steps || 0) + 1; } }
     const d = c.pos.distanceTo(p); if (d < nearest) { nearest = d; nc = c; }
     if (d > 80) { c.pos.set(p.x - Math.sin(player.yaw) * 30, 0, p.z - Math.cos(player.yaw) * 30); c.pos.x = Math.max(3, Math.min(W - 4, c.pos.x)); c.pos.z = Math.max(3, Math.min(W - 4, c.pos.z)); c.pos.y = world.topAt(c.pos.x, c.pos.z) + 1; c.rise = 1; }
     { const H = world.haven; if (H) { const dx = c.pos.x - H.x, dz = c.pos.z - H.z, d = Math.hypot(dx, dz); if (d < H.r + .7 && Math.abs(c.pos.y - H.y) < 9) { const k = (H.r + .7) / Math.max(d, .01); c.pos.x = H.x + dx * k; c.pos.z = H.z + dz * k; c.vel.x = 0; c.vel.z = 0; } } } // hunters can't step into the Safe Haven
@@ -1109,6 +1109,7 @@ function doAction(mode = 'any') { // 'any' = phone button (does everything), 'br
   }
   cooldown = .2; sound.init();
   if (!target) return;
+  if (trainer) trainer.swing = 1;
   const b = world.get(target.x, target.y, target.z);
   if (target.y < 1 || b === B.OBSIDIAN) { sound.fail(); return; }
   const def = BLOCKS[b];
@@ -1137,6 +1138,7 @@ function doPlace() {
   }
   if (!world.edit(x, y, z, id)) return;
   flushDirty(Math.floor(z / CH) * NCH + Math.floor(x / CH));
+  if (trainer) trainer.swing = 1;
   inv[id]--; stats.placed++; sound.place(); updateHotbar();
   parts.burst(x + .5, y + .5, z + .5, 6, { speed: 1.5, life: .5, size: .25, color: [1, 1, 1] });
 }
@@ -1423,8 +1425,10 @@ function openInfo(tab = 'join') {
   $('info').hidden = false; setTab(tab); sound.ui();
 }
 function closeInfo() { const fromIntro = !$('intro').hidden; $('info').hidden = true; $('posterView').hidden = true; $('intro').hidden = true; if (infoReturn === 'play') { state = 'play'; last = performance.now(); lockMouse(); if (fromIntro && runTime === 0 && settings.countdown) startCountdown(); } infoReturn = null; }
+$('hazeNames').innerHTML = HAZE.map(h => `<span>${h.name}</span>`).join('') + '<span>cerealACE</span>';
 function setTab(tab) { document.querySelectorAll('#info [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab)); document.querySelectorAll('#info .pane').forEach(p => p.hidden = p.id !== 'pane-' + tab); }
 document.querySelectorAll('#info [data-tab]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+$('creditsLink').addEventListener('click', e => { e.preventDefault(); openInfo('credits'); });
 $('infoClose').addEventListener('click', closeInfo); $('posterClose').addEventListener('click', closeInfo);
 ['joinBtn', 'joinBtn2', 'joinBtn3'].forEach(id => $(id) && $(id).addEventListener('click', () => openInfo('join')));
 let factTimer = 0;
@@ -1654,12 +1658,31 @@ function titleCamera(t) {
   camera.lookAt(pk.x * .6 + c * .4, SEA + 16, pk.z * .6 + c * .4);
 }
 
+// block light on everyone nearby, contact shadows, footprints and frosty breath
+let stepAcc = 0, stepSide = 1, breathT = 2;
+function updateLook(dt) {
+  if (window.__studio || !world) return;
+  const c = state === 'title' ? camera.position : player.pos; marks.begin();
+  const see = (o, group, pos, size, far) => { if (!group.visible || pos.distanceToSquared(c) > far * far) return; lightAt(o.lit || (o.lit = makeLit(group)), world, pos, dt); if (size) marks.blob(world, pos, size); };
+  if (trainer && state !== 'title') see(trainer, trainer.root, player.pos, 1.1, 99);
+  for (const h of chasers) see(h, h.group, h.pos, h.type === 'wraith' ? 1.3 : 2, 60);
+  for (const n of npcs) see(n, n.char.root, n.pos, 1.1, 40);
+  for (const k of creatures) see(k, k.group, k.pos, k.kind === 'puffling' || k.kind === 'frostfox' ? .9 : .5, 32);
+  if (state === 'play') {
+    const v = Math.hypot(player.vel.x, player.vel.z);
+    if (player.ground && v > 1) { stepAcc += dt * v; if (stepAcc > .85) { stepAcc = 0; stepSide = -stepSide; marks.print(world, player.pos, player.yaw, stepSide); } }
+    breathT -= dt; if (breathT < 0 && !reduceMotion) { breathT = v > 6 ? 1.1 : 2.8; const s = Math.sin(player.yaw), k = Math.cos(player.yaw); for (let i = 0; i < 3; i++) partsN.emit(player.pos.x + s * .36, player.pos.y + 1.5, player.pos.z + k * .36, { vx: s * .5 + player.vel.x * .8, vy: .22 + i * .06, vz: k * .5 + player.vel.z * .8, life: .9, size: .16 + i * .05, kind: 0, color: [.36, .4, .52] }); }
+  }
+  marks.end(dt);
+}
+
 function updateWorldFX(dt) {
   sky.position.copy(camera.position);
   const dawn = state === 'title' ? 0 : Math.max(0, 1 - nightLeft / 90);
   sky.material.uniforms.uTime.value = time; sky.material.uniforms.uDawn.value = dawn;
   snow.material.uniforms.uTime.value = time; snow.material.uniforms.uCam.value.copy(camera.position);
-  if (scene.fog) scene.fog.color.setRGB(.075 + dawn * .55, .07 + dawn * .3, .19 + dawn * .15);
+  if (scene.fog) horizonColor(scene.fog.color, dawn); horizonColor(fx.uHorizon.value, dawn); fx.uTime.value = time;
+  updateLook(dt);
   if (!window.__studio) hemi.intensity = 1.15 + dawn * 1.4; if (!window.__studio) hemi.color.setRGB(.5 + dawn * .5, .56 + dawn * .3, 1);
   moon.color.setRGB(.7 + dawn * .3, .76 + dawn * .1, 1 - dawn * .3); if (!window.__studio) moon.intensity = 2 + dawn;
   // shadow camera follows the player (snapped to texels to avoid shimmer)

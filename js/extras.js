@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { W, H, SEA } from './world.js';
 import { CONFIG } from './config.js';
+import { buildBorderMesh } from './border-mesh.js';
 
 const BULB = [0xff3040, 0x30ff70, 0xffd040, 0x40a0ff, 0xff60e0, 0xffffff];
 const APRICORN = [0xe8323c, 0xf2c230, 0x3cbf4a, 0x3a6fe0, 0xf27ab8, 0x2a2430, 0xf4f1ea];
@@ -26,13 +27,38 @@ function twoSided(tex, w, h, emissive = .6) {
   g.add(front, back); return g;
 }
 
+// pixel flames: four frames painted in code, flipped through like Minecraft's fire
+let flameTex = null;
+function flameFrames() {
+  if (flameTex) return flameTex;
+  const cols = ['#ff5a18', '#ff8c24', '#ffbe48', '#fff0b4'];
+  return flameTex = [0, 1, 2, 3].map(f => {
+    const c = document.createElement('canvas'); c.width = 12; c.height = 16; const g = c.getContext('2d');
+    for (let x = 0; x < 12; x++) { const m = 1 - Math.abs(x - 5.5) / 6, tall = Math.max(0, Math.round(m * 13 + Math.sin(x * 1.9 + f * 1.7) * 2.6 + Math.cos(x * 3.1 - f * 2.3) * 1.6)); for (let y = 0; y < tall; y++) { const k = 1 - y / tall; g.fillStyle = cols[Math.min(3, Math.floor(k * m * 5.2))]; g.fillRect(x, 15 - y, 1, 1); } }
+    const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; return t;
+  });
+}
+
 export class Extras {
   constructor(scene, world, halo) {
     this.scene = scene; this.world = world; this.halo = halo; this.root = new THREE.Group(); scene.add(this.root);
     this.birds = []; this.flags = []; this.flames = []; this.spawnT = 1; this.t = 0;
-    this.buildLights(); this.buildDecor();
+    this.buildLights(); this.buildDecor(); this.buildBorder();
   }
   dispose() { this.scene.remove(this.root); this.birds = []; }
+
+  // a campfire: one steady glow, two pixel flames, two embers drifting up
+  fire(x, y, z) {
+    for (let i = 0; i < 5; i++) {
+      const flame = i === 1 || i === 2, mat = flame ? new THREE.SpriteMaterial({ map: flameFrames()[0], color: new THREE.Color(1.9, 1.7, 1.5), transparent: true, alphaTest: .3 })
+        : new THREE.SpriteMaterial({ map: this.halo, color: i ? 0xffa030 : 0xff6a20, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
+      const s = new THREE.Sprite(mat); if (flame) s.center.set(.5, 0); s.position.set(x, y, z); this.root.add(s); this.flames.push({ s, i, x, y, z, ph: Math.random() * 6 });
+    }
+  }
+  buildBorder() {
+    if (!this.world.border || !this.world.border.length) return;
+    const { root, anim } = buildBorderMesh(this.world.border); this.root.add(root); this.borderAnim = anim; if (anim.fire) this.fire(anim.fire.x, anim.fire.y, anim.fire.z);
+  }
 
   // ---- Christmas lights: little glowing bulbs hanging in a sag between neighbouring lamp posts
   buildLights() {
@@ -70,17 +96,14 @@ export class Extras {
         const pole = new THREE.Mesh(new THREE.BoxGeometry(.14, 4.2, .14), wood); pole.position.set(d.flag.x, d.flag.y + 2.1, d.flag.z); this.root.add(pole);
         const cloth = twoSided(textTex([[d.team.toUpperCase(), d.team.length > 14 ? 26 : 34], ['BAKUMON', 22]], 320, 160, bg, fg), 2.2, 1.1, .7);
         cloth.position.set(d.flag.x + 1.17, d.flag.y + 3.55, d.flag.z); this.root.add(cloth); this.flags.push({ g: cloth, ph: Math.random() * 6, x: d.flag.x });
-        for (let i = 0; i < 4; i++) { // campfire flames
-          const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.halo, color: i % 2 ? 0xffa030 : 0xff5a20, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
-          s.position.set(d.x, d.y + .2, d.z); this.root.add(s); this.flames.push({ s, x: d.x, y: d.y, z: d.z, ph: Math.random() * 6 });
-        }
+        this.fire(d.x, d.y - .55, d.z);
       } else if (d.kind === 'haven') {
         // a barely-there dome and a slow ring of motes mark the edge; the fire and a little sign sit in the middle
         const dome = new THREE.Mesh(new THREE.SphereGeometry(d.r, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fffe0, transparent: true, opacity: .045, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
         dome.position.set(d.x, d.y - 1, d.z); this.root.add(dome); this.havenDome = dome;
         const n = 36, geo = new THREE.BoxGeometry(.09, .09, .09), im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xbfffe8, toneMapped: false, transparent: true, opacity: .8 }), n);
         this.root.add(im); this.havenMotes = { im, n, d };
-        for (let i = 0; i < 5; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.halo, color: i % 2 ? 0xffa030 : 0xff5a20, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); s.position.set(d.x, d.y, d.z); this.root.add(s); this.flames.push({ s, x: d.x, y: d.y, z: d.z, ph: Math.random() * 6 }); }
+        this.fire(d.x, d.y - .55, d.z);
         const sign = twoSided(textTex([['SAFE HAVEN', 38], ['hunters can\u2019t reach you', 22]], 340, 150, '#0f2a24', '#bfffe0'), 2.2, .98, .8);
         sign.position.set(d.x, d.y + 1.6, d.z - 4.7); this.root.add(sign);
         const post = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.6, .12), wood); post.position.set(d.x, d.y + .4, d.z - 4.72); this.root.add(post);
@@ -149,7 +172,13 @@ export class Extras {
       im.instanceColor.needsUpdate = true;
     }
     for (const f of this.flags) { f.g.rotation.y = Math.sin(t * 1.7 + f.ph) * .22; f.g.position.x = f.x + 1.17 * Math.cos(f.g.rotation.y); }
-    for (const [i, f] of this.flames.entries()) { const k = (t * 2.2 + f.ph) % 1; f.s.position.set(f.x + Math.sin(t * 5 + i) * .12, f.y - .2 + k * 1.1, f.z + Math.cos(t * 4 + i) * .12); const s = (1 - k) * 1.1 + .25; f.s.scale.set(s, s * 1.3, 1); f.s.material.opacity = 1 - k * .8; }
+    for (const f of this.flames) {
+      const S = f.s; S.visible = Math.abs(f.x - p.x) < 80 && Math.abs(f.z - p.z) < 80; if (!S.visible) continue;
+      if (f.i === 0) { const k = 2.5 + Math.sin(t * 9 + f.ph) * .14 + Math.sin(t * 5.3) * .1; S.position.y = f.y + .5; S.scale.set(k, k, 1); S.material.opacity = .5; }
+      else if (f.i < 3) { S.material.map = flameFrames()[Math.floor(t * 9 + f.ph) & 3]; S.position.set(f.x + (f.i - 1.5) * .22, f.y, f.z + (f.i - 1.5) * .12); S.scale.set(f.i === 1 ? .8 : .6, (f.i === 1 ? 1.15 : .85) + Math.sin(t * 7 + f.ph) * .07, 1); }
+      else { const k = (t * .5 + f.ph) % 1; S.position.set(f.x + Math.sin(t * 2 + f.ph) * .25, f.y + .5 + k * 2.2, f.z + Math.cos(t * 1.6 + f.ph) * .25); S.scale.setScalar(.16 * (1 - k * .6)); S.material.opacity = 1 - k; }
+    }
+    const an = this.borderAnim; if (an && an.skater) { const a = t * .9, { o, c } = an.skater; o.position.set(c.x + Math.cos(a) * 1.7, c.y, c.z + Math.sin(a) * 1.7); o.rotation.set(0, -a, 0); o.rotateZ(-.2); }
     if (this.havenMotes) {
       const { im, n, d } = this.havenMotes, m = new THREE.Matrix4();
       for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + t * .12, y = d.y - .6 + ((i * 7) % 5) * .35 + Math.sin(t * 1.3 + i) * .25; m.makeTranslation(d.x + Math.cos(a) * d.r, y, d.z + Math.sin(a) * d.r); im.setMatrixAt(i, m); }

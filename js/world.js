@@ -2,8 +2,10 @@
 // Minecraft-style light propagation (sky + two coloured block-light channels),
 // chunk meshing with per-vertex ambient occlusion and smooth lighting, DDA raycast.
 import { Simplex, mulberry32, smooth, clamp } from './noise.js';
-import { T, tileUV } from './atlas.js';
+import { T, tileUV, VARIANTS, SPIN } from './atlas.js';
 import { CONFIG } from './config.js';
+import { addClimbs } from './climbs.js';
+import { addBorder } from './border.js';
 
 export const W = 192, H = 64, SEA = 14, CH = 32, NCH = W / CH;
 export const B = { AIR: 0, SNOW: 1, GRASS: 2, DIRT: 3, STONE: 4, LOG: 5, LEAVES: 6, ICE: 7, PLANKS: 8, LANTERN: 9, CRYSTAL: 10, ROOF: 11, GIFT: 12, COBBLE: 13, DEEP: 14, GRAVEL: 15, OBSIDIAN: 16, BRICK: 17 };
@@ -16,7 +18,7 @@ def(B.GRASS, 'Snowy soil', [T.SNOW, T.SNOW_SIDE, T.DIRT], { hard: .6 });
 def(B.DIRT, 'Dirt', [T.DIRT, T.DIRT, T.DIRT], { hard: .6 });
 def(B.STONE, 'Stone', [T.STONE, T.STONE, T.STONE], { hard: 1.4 });
 def(B.LOG, 'Pine log', [T.LOG_TOP, T.LOG, T.LOG_TOP], { hard: 1 });
-def(B.LEAVES, 'Pine needles', [T.LEAVES, T.LEAVES, T.LEAVES], { pass: 2, hard: .3 });
+def(B.LEAVES, 'Pine needles', [T.LEAVES_TOP, T.LEAVES, T.LEAVES_UNDER], { pass: 2, hard: .3 });
 def(B.ICE, 'Packed ice', [T.ICE, T.ICE, T.ICE], { pass: 2, hard: .8 });
 def(B.PLANKS, 'Planks', [T.PLANKS, T.PLANKS, T.PLANKS], { hard: .8 });
 def(B.LANTERN, 'Lantern', [T.LANTERN_TOP, T.LANTERN, T.LANTERN_TOP], { emit: 1, level: 15, hard: .5 });
@@ -31,6 +33,8 @@ def(B.BRICK, 'Frost bricks', [T.BRICK, T.BRICK, T.BRICK], { hard: 1.2 });
 
 const PASS = new Uint8Array(32), EMIT = new Uint8Array(32), LVL = new Uint8Array(32), RENDER_EMIT = new Uint8Array(32);
 BLOCKS.forEach(b => { PASS[b.id] = b.pass; EMIT[b.id] = b.emit; LVL[b.id] = b.level; RENDER_EMIT[b.id] = b.emit ? 1 : 0; });
+
+const UVT = Array.from({ length: 64 }, (_, i) => tileUV(i));
 
 export class World {
   constructor(seed) {
@@ -196,6 +200,8 @@ export class World {
 
     this.spawn = { x: vil.x + .5, z: vil.z + 6.5 }; this.spawn.y = this.topAt(this.spawn.x, this.spawn.z) + 1;
     this.trees = trees;
+    addClimbs(this, B, W, H); // ledges up the tall structures; must stay after the wishes are placed
+    addBorder(this, B, W, SEA); // Christmas scenes and thank-you boards near the edge of the map
     this.relight(0, W - 1, 0, W - 1);
   }
 
@@ -783,16 +789,20 @@ export class World {
           if (!oc && !(o1 && o2)) { const L = lightAt(ccx, ccy, ccz); s += L[0]; w += L[1]; p += L[2]; n++; }
           cL[k][0] = s / n; cL[k][1] = w / n; cL[k][2] = p / n;
         }
-        const tile = def.tiles[F.t], [u0, v0, u1, v1] = tileUV(tile);
-        const UVS = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+        // pick a version of the tile (and a quarter turn on top faces) from the block's position, so nothing visibly repeats
+        const hsh = Math.imul(x * 374761 + y * 668265 + z * 1274126 + F.t * 91, 1103515245) >>> 8, alt = VARIANTS[def.tiles[F.t]];
+        const tile = alt ? alt[hsh % alt.length] : def.tiles[F.t], [u0, v0, u1, v1] = UVT[tile];
+        const UVS = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], turn = F.t !== 1 && SPIN.has(def.tiles[F.t]) ? (hsh >> 5) & 3 : 0;
+        // broad, gentle colour drift across the island, plus a fixed shade per side so walls read in the dark
+        const drift = (Math.sin(x * .11 + z * .07) + Math.sin(z * .13 - x * .05 + y * .21)) * .035 + ((hsh >> 9) % 7 - 3) * .006, side = F.n[0] ? .9 : F.n[2] ? .97 : 1;
         for (let k = 0; k < 4; k++) {
           const a = CORN[k][0], bb = CORN[k][1];
           pos.push(base[0] + F.u[0] * a + F.v[0] * bb, base[1] + F.u[1] * a + F.v[1] * bb, base[2] + F.u[2] * a + F.v[2] * bb);
-          nor.push(F.n[0], F.n[1], F.n[2]); uv.push(UVS[k][0], UVS[k][1]);
+          nor.push(F.n[0], F.n[1], F.n[2]); uv.push(UVS[(k + turn) & 3][0], UVS[(k + turn) & 3][1]);
           if (emit) { col.push(1, 1, 1); bl.push(0, 0, 0); continue; }
           const skyF = Math.pow(cL[k][0] / 15, 1.4), ao = AOF[cAO[k]];
-          const g = ao * (0.06 + 0.94 * skyF);
-          col.push(g, g, g);
+          const g = ao * (0.06 + 0.94 * skyF) * side * (1 + drift), cool = 1 - ao; // corners go a little blue instead of grey
+          col.push(g * (1 - cool * .16), g * (1 - cool * .06), g * (1 + cool * .12));
           const wl = Math.pow(cL[k][1] / 15, 2.2) * ao, pl = Math.pow(cL[k][2] / 15, 2.2) * ao;
           bl.push(wl * 1.25 + pl * 0.6, wl * .78 + pl * 0.32, wl * 0.3 + pl * 1.25);
         }

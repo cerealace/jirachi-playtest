@@ -2,6 +2,7 @@
 // a GPU particle system with code-generated sprites, voxel debris, and the wish-star objects.
 import * as THREE from 'three';
 import { SEA, W } from './world.js';
+import { shineSea } from './shading.js';
 
 export function makeSky() {
   const mat = new THREE.ShaderMaterial({
@@ -93,8 +94,8 @@ export function makeSeaPlane(atlas, TS, tileIdx, COLS) {
   tex.repeat.set(1, 1);
   const shape = new THREE.Shape([new THREE.Vector2(-1500, -1500 - W), new THREE.Vector2(1500 + W, -1500 - W), new THREE.Vector2(1500 + W, 1500), new THREE.Vector2(-1500, 1500)]);
   shape.holes.push(new THREE.Path([new THREE.Vector2(0, 0), new THREE.Vector2(W, 0), new THREE.Vector2(W, -W), new THREE.Vector2(0, -W)]));
-  const m = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshLambertMaterial({ map: tex, color: 0xffffff }));
-  m.rotation.x = -Math.PI / 2; m.position.set(0, SEA + 0.985, 0); m.receiveShadow = true;
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(shape), shineSea(new THREE.MeshLambertMaterial({ map: tex, color: 0xffffff })));
+  m.rotation.x = -Math.PI / 2; m.position.set(0, SEA + 0.985, 0); // no shadows out here: nothing casts any, and the moon's shadow box leaves a false dark patch
   return m;
 }
 

@@ -236,7 +236,7 @@ a.btn{text-decoration:none}
       <div class="row"><button class="btn" id="joinBtn">How to join</button><a class="btn ghost" href="https://bakumon.net" target="_blank" rel="noopener">bakumon.net</a><a class="btn ghost" href="https://discord.gg/bakumon" target="_blank" rel="noopener">Discord</a></div>
     </div>
     <div class="small" id="controlsHint"></div>
-    <div class="small"><span id="bestLabel"></span> <span id="seedLabel"></span> · <a href="#" id="staffLink">Staff: check a Wish Card</a></div>
+    <div class="small"><span id="bestLabel"></span> <span id="seedLabel"></span> · <a href="#" id="creditsLink">Credits</a> · <a href="#" id="staffLink">Staff: check a Wish Card</a></div>
   </div>
 </div>
 
@@ -413,7 +413,7 @@ a.btn{text-decoration:none}
     <div class="kicker">Bakumon Hall</div>
     <h2>Welcome to Bakumon</h2>
     <p class="muted">A Minecraft Cobblemon community: explore, catch Pokémon, build, battle, collect, trade, or just hang out with friends. There's no right way to play, just play your way!</p>
-    <div class="tabs"><button data-tab="join">How to join</button><button data-tab="events">Past events</button><button data-tab="community">Community</button><button data-tab="web">bakumon.net</button></div>
+    <div class="tabs"><button data-tab="join">How to join</button><button data-tab="events">Past events</button><button data-tab="community">Community</button><button data-tab="web">bakumon.net</button><button data-tab="credits">Credits</button></div>
     <div class="pane" id="pane-join">
       <ol>
         <li><b>Join the Discord</b> at <a href="https://discord.gg/bakumon" target="_blank" rel="noopener">discord.gg/bakumon</a>. Whitelisting, support tickets and guides all happen there.</li>
@@ -442,6 +442,17 @@ a.btn{text-decoration:none}
     <div class="pane" id="pane-web" hidden>
       <p><b>bakumon.net</b> is the Bakumon community site: Pokémon spawn data, an item reference for Cobblemon, and server info.</p>
       <div class="row"><a class="btn" href="https://bakumon.net" target="_blank" rel="noopener">Open bakumon.net</a><a class="btn ghost" href="https://discord.gg/bakumon" target="_blank" rel="noopener">Join the Discord</a></div>
+    </div>
+    <div class="pane" id="pane-credits" hidden>
+      <div class="ev"><h3>Made by cerealACE</h3><small>Event lead · member of Team Haze</small>
+        <p>Jirachi's Lost Wishes began as an idea for the Bakumon Christmas event: a race across a snowy island you can play right in your browser, with no download. cerealACE designed the game and its rules, directed every change, and tuned it with feedback from play testers. The code was written together with Claude, an AI coding assistant.</p>
+        <p>The island is built from blocks by code. So are the block textures, the lights, the creatures, the music and every sound.</p></div>
+      <div class="ev"><h3>Thank you, DK</h3><small>The Professor of Bakumon</small><p>For building a world worth celebrating, and for giving events like this one a place to happen.</p></div>
+      <div class="ev"><h3>Thank you, Kyo and the developers</h3><small>Bakumon Devs</small><p>For keeping the server and bakumon.net running, and for giving this game its home.</p></div>
+      <div class="ev"><h3>Thank you, staff</h3><small>From Helpers to the Professor</small><p>For every ticket answered, every event hosted, and every late night spent looking after the community.</p></div>
+      <div class="ev"><h3>Thank you, builders</h3><small>Bakumon Builders</small><p>For the towns, arenas and little details that make Bakumon feel like home.</p></div>
+      <div class="ev"><h3>Thank you, Team Haze</h3><small>The crew you meet all over the island</small><div class="chips" id="hazeNames"></div></div>
+      <p class="muted">And thank you for playing. Merry Christmas from Bakumon!</p>
     </div>
     <div class="row"><button class="btn ghost" id="infoClose">Close</button></div>
   </div>
