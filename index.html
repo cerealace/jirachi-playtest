@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="icon" href="site-assets/icon-32.png"><link rel="apple-touch-icon" href="site-assets/icon-192.png">
+<meta property="og:title" content="Jirachi's Lost Wishes · Bakumon Winter Speedrun"><meta property="og:description" content="Find all 12 wishes, outrun the hunters, fastest time wins."><meta property="og:image" content="site-assets/og-image.jpg"><meta name="twitter:card" content="summary_large_image">
+<title>Jirachi's Lost Wishes</title>
+<meta name="claude:search" content="Jirachi's Lost Wishes: a 3D Minecraft-style browser game for the Bakumon Cobblemon server's Christmas event, Jirachi's Wishes and Wonders (Dec 26, 2026). Explore a procedurally generated snowy voxel island with a village, caves, a frozen sea and a mountain guarded by the Bakumon obsidian dragon. Find 12 hidden wish stars before dawn, befriend original creatures that help you, break and place blocks, glide, and save a Wish Card with a verification code that staff can check for a bonus raffle entry.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/addons/" } }</script>
+<style>
+:root{color-scheme:dark;--gold:#ffd978;--ink:#f6efe2;--muted:#c3b3e6;--panel:rgba(22,13,44,.84);--line:rgba(255,217,120,.35)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#07040f;color:var(--ink);font:15px/1.45 Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#view{position:fixed;inset:0}#view canvas{display:block;width:100%;height:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+.ov{position:fixed;inset:0;display:grid;place-items:center;padding:16px;z-index:20;overflow:auto}
+.ov.dim{background:radial-gradient(ellipse at center,rgba(12,6,30,.35),rgba(5,3,12,.8))}
+.card{width:min(560px,100%);background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px;text-align:center;box-shadow:0 30px 80px #000a,inset 0 0 50px rgba(150,100,255,.1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+h1{font:900 clamp(30px,7vw,52px)/1 Cinzel,serif;margin:0 0 6px;background:linear-gradient(#fff4c8,#ffd978 50%,#d19a35);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 30px rgba(255,200,90,.15)}
+h2{font:900 26px/1.1 Cinzel,serif;margin:0 0 8px;color:var(--gold)}
+.kicker{font:800 12px Nunito;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+p{margin:6px 0}.muted{color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border:0;border-radius:14px;background:linear-gradient(180deg,#ffe8a6,#f0bd47);color:#2a1846;font-weight:900;font-size:17px;box-shadow:0 8px 24px rgba(240,189,71,.3);transition:transform .12s}
+.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(1px)}
+.btn.imp{background:linear-gradient(180deg,#ff6b6b,#a3142b);color:#fff;border:1px solid #ff9a9a;box-shadow:0 8px 22px rgba(200,20,50,.35)}
+#impTag{position:absolute;left:max(12px,env(safe-area-inset-left));top:86px;padding:5px 12px;font-weight:900;font-size:12px;letter-spacing:.12em;color:#fff;background:rgba(150,16,40,.85);border-color:#ff8a8a;box-shadow:0 0 18px rgba(255,40,70,.55)}
+body.imp #vignette{background:radial-gradient(ellipse at center,transparent 45%,rgba(160,0,20,.75) 100%)}
+.btn.ghost{background:rgba(255,255,255,.04);color:var(--gold);border:1px solid var(--line);box-shadow:none}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+input{width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#120b22;color:var(--ink);font:700 16px Nunito;text-align:center}
+#title .logo{width:120px;height:120px;margin:-80px auto 0;display:block;filter:drop-shadow(0 8px 24px #000c)}
+.title-card{background:linear-gradient(180deg,rgba(22,13,44,.62),rgba(22,13,44,.88))}
+.eventline{display:inline-block;margin:6px 0 12px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);color:#ffe9a8;font-weight:800;font-size:13px}
+.feat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0;font-size:12.5px;color:var(--muted)}
+.feat div{background:rgba(255,255,255,.05);border-radius:12px;padding:9px 6px}.feat b{display:block;color:var(--ink);font-size:13.5px}
+.small{font-size:12px;color:var(--muted);margin-top:10px}
+.small a{color:var(--muted)}
+#loading{z-index:30;background:#07040f}
+.spinner{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,217,120,.2);border-top-color:var(--gold);animation:sp 1s linear infinite;margin:0 auto 12px}@keyframes sp{to{transform:rotate(1turn)}}
+
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;transition:opacity .6s}
+#hud.cine>*:not(#toasts){opacity:0;transition:opacity .6s}
+.pill{background:rgba(14,8,30,.62);border:1px solid rgba(255,255,255,.12);border-radius:14px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#topL{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));padding:8px 10px}
+#stars{display:flex;gap:2px}#stars svg{width:18px;height:18px;fill:rgba(255,255,255,.14);stroke:rgba(255,255,255,.25)}#stars svg.on{fill:#ffd36a;stroke:#fff4c8;filter:drop-shadow(0 0 4px rgba(255,200,90,.8))}
+.sline{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:2px;font-weight:800;font-size:13px}.sline b{color:var(--gold);font-size:16px}
+#party{display:flex;gap:2px;margin-top:6px;min-height:0}#party.has{pointer-events:auto;cursor:pointer}
+#partyPanel{margin-top:6px;width:min(250px,80vw);pointer-events:auto;font-size:12px}#partyPanel .ph{font-weight:900;font-size:13px;cursor:pointer}#partyPanel .ph span{display:block;font-weight:700;font-size:11px;color:var(--muted)}
+#partyPanel .pb{margin:5px 0;padding:5px 7px;border-radius:8px;background:rgba(255,217,120,.12);color:#ffe9a8;font-weight:800;font-size:11.5px;line-height:1.35}
+#partyPanel .pr{display:grid;grid-template-columns:28px 1fr auto;grid-template-rows:auto auto;column-gap:7px;align-items:center;width:100%;margin-top:3px;padding:3px 6px;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:rgba(255,255,255,.05);color:#fff;font:inherit;text-align:left;cursor:pointer}
+#partyPanel .pr:hover{border-color:#ff8a8a;background:rgba(255,90,106,.15)}#partyPanel .pr img{grid-row:1/3;width:28px;height:28px;border-radius:7px}#partyPanel .pr b{font-size:12px}#partyPanel .pr i{grid-column:2;font-style:normal;color:var(--muted);font-size:11px}#partyPanel .pr em{grid-row:1/3;grid-column:3;font-style:normal;font-weight:900;font-size:10.5px;color:#ff9a9a}#party img{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.06)}
+#topR{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;align-items:flex-start;pointer-events:auto}
+#clock{padding:6px 12px;text-align:right}#clock .k{font-size:11px;color:var(--muted);font-weight:800;letter-spacing:.08em;text-transform:uppercase}#timer{font:900 22px Nunito;color:#dfe6ff}#timer.warn{color:#ffb38a}
+.ibtn{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:18px}
+#compass{position:absolute;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);width:max-content;display:flex;align-items:center;gap:10px;padding:6px 14px 6px 8px;max-width:min(54vw,420px)}
+#arrow{width:34px;height:34px;flex:none;transition:transform .15s}
+#hint{font-weight:800;font-size:13px;line-height:1.2}#dist{font-size:12px;color:var(--muted)}
+#minimap{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:150px;height:150px;border-radius:50%;background:rgba(14,8,30,.6)}
+#hotbarWrap{position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);text-align:center;pointer-events:auto}
+#selName{font-weight:800;font-size:12px;color:var(--muted);text-shadow:0 1px 3px #000;margin-bottom:4px}
+#hotbar{display:flex;gap:4px;padding:5px}
+.slot{position:relative;width:48px;height:48px;border-radius:11px;border:2px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);padding:0}
+.slot img{width:40px;height:40px;image-rendering:pixelated;display:block;margin:2px auto}
+.slot span{position:absolute;right:3px;bottom:1px;font-weight:900;font-size:12px;text-shadow:0 1px 2px #000}
+.slot.sel{border-color:var(--gold);background:rgba(255,217,120,.15);box-shadow:0 0 14px rgba(255,217,120,.35)}
+#cross{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;opacity:.75}
+#cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 2px #000}#cross:before{left:8px;top:2px;width:2px;height:14px}#cross:after{top:8px;left:2px;height:2px;width:14px}
+#prompt{position:absolute;left:50%;top:58%;transform:translateX(-50%);padding:6px 14px;font-weight:900;color:#ffe9a8;white-space:nowrap}
+#toasts{position:absolute;left:50%;top:84px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;width:min(92vw,520px)}
+.toast{padding:8px 14px;font-weight:800;font-size:14px;text-align:center;background:rgba(14,8,30,.78);border:1px solid var(--line);border-radius:12px;animation:tin .35s cubic-bezier(.2,1.4,.4,1)}
+.toast.out{opacity:0;transform:translateY(-6px);transition:.4s}@keyframes tin{from{opacity:0;transform:translateY(-10px) scale(.95)}}
+#runBox{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));padding:6px 10px;font-weight:800;font-size:12px;color:var(--muted)}
+#runBox b{color:var(--ink);font-size:15px}
+#debug{position:absolute;left:12px;top:150px;white-space:pre;font:12px/1.4 ui-monospace,monospace;background:rgba(0,0,0,.55);padding:6px 8px;border-radius:8px}
+
+/* touch */
+#touch{position:fixed;inset:0;z-index:11;pointer-events:none}
+#joy{display:none;position:fixed;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06)}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,233,168,.55);border:2px solid #fff}
+.tb{position:fixed;pointer-events:auto;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(14,8,30,.5);color:#fff;font-weight:900;display:grid;place-items:center;backdrop-filter:blur(4px)}
+.tb.on{background:rgba(255,217,120,.4)}
+#bJump{width:76px;height:76px;font-size:13px}
+#bAct{width:60px;height:60px;font-size:22px;color:#ffe9a8}
+#bPlace{width:54px;height:54px;font-size:20px}
+@media (pointer:coarse){#minimap{width:104px;height:104px}#runBox{display:none}
+@media (max-width:460px){#topL{max-width:42vw;padding:6px 8px}#stars{flex-wrap:wrap;max-width:84px}#stars svg{width:11px!important;height:11px!important}#clock{min-width:0;padding:4px 8px}#clock .k{font-size:9px}#timer{font-size:17px}#dawn{display:none}#stars svg{width:10px;height:10px}#topR{gap:5px}}.slot{width:42px;height:42px}.slot img{width:34px;height:34px}#hotbarWrap{bottom:max(8px,env(safe-area-inset-bottom))}#selName{display:none}#prompt{top:62%}}
+@media (pointer:coarse) and (orientation:landscape){
+  #minimap{top:calc(max(10px,env(safe-area-inset-top)) + 64px);bottom:auto}
+  #bJump{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 16px);right:calc(max(12px,env(safe-area-inset-right)) + 14px)}
+  #bAct{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 30px);right:calc(max(12px,env(safe-area-inset-right)) + 104px)}
+  #bPlace{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 104px);right:calc(max(12px,env(safe-area-inset-right)) + 40px)}
+  #toasts{top:70px}}
+@media (pointer:coarse) and (orientation:portrait){
+  #minimap{left:max(12px,env(safe-area-inset-left));right:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px)}
+  #bJump{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 78px);right:14px}
+  #bAct{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 92px);right:102px}
+  #bPlace{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 166px);right:36px}
+  #compass{top:calc(max(12px,env(safe-area-inset-top)) + 84px);max-width:86vw}
+  #toasts{top:160px}}
+@media (max-width:460px){.feat{display:none}#stars svg{width:12px;height:12px}#timer{font-size:19px}#clock{padding:5px 9px}.ibtn{width:40px;height:40px}#hint{font-size:12px}}
+
+/* Bakumon */
+.cta{margin-top:14px;padding:12px;border-radius:16px;background:linear-gradient(135deg,rgba(123,76,255,.25),rgba(255,217,120,.12));border:1px solid rgba(201,168,255,.45)}
+.cta .addr{font:900 22px Nunito;color:#ffe9a8;letter-spacing:.02em}
+.cta .row{margin-top:8px}.cta .btn{min-height:42px;font-size:15px;padding:0 16px}
+a.btn{text-decoration:none}
+#hudLogo{width:30px;height:30px;vertical-align:middle;margin-right:4px}
+#fact{position:absolute;left:max(12px,env(safe-area-inset-left));top:150px;width:min(330px,70vw);padding:10px 12px;display:flex;gap:10px;align-items:flex-start;animation:fin .45s cubic-bezier(.2,1.3,.4,1)}
+#fact img{width:42px;height:42px;flex:none}#fact b{display:block;color:var(--gold);font-size:12px;letter-spacing:.12em;text-transform:uppercase}#fact p{margin:2px 0 0;font-weight:700;font-size:13.5px;line-height:1.35}
+#fact.out{opacity:0;transform:translateX(-12px);transition:.45s}@keyframes fin{from{opacity:0;transform:translateX(-16px)}}
+@media (pointer:coarse) and (orientation:portrait){#fact{top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 182px);width:min(300px,62vw)}}
+#info .card{width:min(640px,100%);text-align:left}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.tabs button{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);border-radius:999px;padding:8px 14px;font-weight:800;min-height:40px}
+.tabs button.on{background:var(--gold);color:#2a1846;border-color:var(--gold)}
+.pane ol,.pane ul{padding-left:20px;margin:8px 0}.pane li{margin:7px 0}.pane b{color:#ffe9a8}
+.pane .addr{display:block;text-align:center;font:900 26px Nunito;color:#ffe9a8;margin:10px 0 4px}
+.ev{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);margin:8px 0}.ev h3{margin:0;font:900 16px Nunito;color:#ffe9a8}.ev small{color:var(--muted);font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chips span{padding:5px 10px;border-radius:999px;background:rgba(123,76,255,.2);border:1px solid rgba(201,168,255,.35);font-weight:800;font-size:13px}
+
+
+/* hunters, timer, npcs, secret */
+#clock{min-width:118px}#timer{font:900 24px ui-monospace,Nunito,monospace;color:#fff;letter-spacing:.02em}#dawn{font-size:11px;font-weight:800;color:var(--muted)}#dawn.warn{color:#ffb38a}
+#vignette{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(190,20,50,.55) 100%);transition:opacity .2s}
+#dangerArrow{position:absolute;left:50%;top:50%;color:#ff4d6d;font-size:30px;text-shadow:0 0 10px #ff4d6d,0 2px 3px #000}
+#bubbles{position:absolute;inset:0;overflow:hidden}
+.bubble{position:absolute;left:0;top:0;max-width:240px;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.94);color:#24173d;font-weight:700;font-size:13px;line-height:1.3;box-shadow:0 6px 18px #0007}
+.bubble:after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-top-color:rgba(255,255,255,.94);border-bottom:0}
+.bubble b{display:block;color:#7b4cff;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+#boost{position:absolute;left:max(12px,env(safe-area-inset-left));top:120px;padding:6px 10px;font-weight:900;font-size:12px;color:#e2d3ff;border-color:rgba(155,107,255,.7);box-shadow:0 0 16px rgba(155,107,255,.5)}
+#secret{position:absolute;left:50%;top:22%;transform:translateX(-50%);width:min(460px,90vw);text-align:center;padding:16px;border-radius:18px;background:linear-gradient(135deg,rgba(90,47,214,.92),rgba(27,19,38,.92));border:2px solid #c9a8ff;box-shadow:0 0 40px rgba(155,107,255,.7);animation:tin .5s cubic-bezier(.2,1.4,.4,1);font-weight:700}
+#secret .big{font:900 34px Cinzel,serif;color:#ffe9a8;margin:4px 0}
+.statsrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.statsrow div{background:rgba(255,255,255,.06);border-radius:12px;padding:10px 4px}.statsrow b{display:block;font:900 24px Nunito;color:var(--gold)}.statsrow span{font-size:12px;color:var(--muted)}
+#runBox{display:none}
+@media (pointer:coarse) and (orientation:portrait){#boost{top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 178px)}#impTag{top:auto;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 210px)}}
+
+
+.skins{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 4px}
+.skin{border:2px solid rgba(255,255,255,.12);background:radial-gradient(circle at 50% 35%,rgba(155,107,255,.28),rgba(255,255,255,.04) 70%);border-radius:16px;padding:8px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:44px;transition:transform .12s,border-color .12s}
+.skin img{width:100%;max-width:96px;aspect-ratio:3/4;image-rendering:pixelated}
+.skin span{font-weight:900;font-size:13px}
+.skin:hover{transform:translateY(-2px)}
+.skin.on{border-color:var(--gold);background:radial-gradient(circle at 50% 35%,rgba(255,217,120,.3),rgba(255,217,120,.06) 70%);box-shadow:0 0 18px rgba(255,217,120,.35)}
+.shake{animation:shake .35s}@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+@media (max-width:420px){.skin span{font-size:11.5px}}
+
+.poster-card{max-width:420px;text-align:center}
+.poster-card img{width:auto;max-width:100%;max-height:52vh;border-radius:12px;border:3px solid var(--gold);box-shadow:0 0 30px rgba(155,107,255,.45);display:block;margin:0 auto 10px}
+.poster-card h2{margin:6px 0 2px}
+#flash{position:fixed;inset:0;background:radial-gradient(circle at 50% 55%,#fffdf0,#ffe9b0 45%,rgba(255,220,150,.6));opacity:0;pointer-events:none;z-index:4}
+#lightBtn{width:62px;height:62px;right:calc(max(12px,env(safe-area-inset-right)) + 166px);bottom:max(16px,env(safe-area-inset-bottom));font-size:28px;color:#fff6d8;background:conic-gradient(rgba(255,214,120,.5) calc(var(--p,1)*360deg),rgba(14,8,30,.6) 0);z-index:6}
+#lightBtn span{transition:opacity .2s}#lightBtn:not(.ready) span{opacity:.3}
+#lightBtn b{position:absolute;inset:0;display:grid;place-items:center;font-size:16px;color:#fff}
+#lightBtn i{position:absolute;right:-4px;top:-6px;font-style:normal;font-size:10px;font-weight:900;background:#ffd978;color:#1b1326;border-radius:6px;padding:1px 5px}
+#lightBtn.ready{border-color:#ffd978;box-shadow:0 0 18px rgba(255,217,120,.65);animation:lightPulse 2s ease-in-out infinite}
+@keyframes lightPulse{50%{box-shadow:0 0 28px rgba(255,217,120,.9)}}
+@media (pointer:coarse){#lightBtn i{display:none}}
+@media (pointer:coarse) and (orientation:landscape){#lightBtn{right:calc(max(12px,env(safe-area-inset-right)) + 112px);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 108px)}}
+@media (pointer:coarse) and (orientation:portrait){#lightBtn{right:108px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 168px)}}
+#grapBtn{width:62px;height:62px;right:calc(max(12px,env(safe-area-inset-right)) + 238px);bottom:max(16px,env(safe-area-inset-bottom));font-size:28px;color:#fff6d8;background:rgba(14,8,30,.6);z-index:6}
+#grapBtn.ready{border-color:#ffd978}#grapBtn.on{background:rgba(255,214,120,.45)}
+#grapBtn:not(.ready) span{opacity:.35}
+#grapBtn i{position:absolute;right:-4px;top:-6px;font-style:normal;font-size:10px;font-weight:900;background:#ffd978;color:#1b1326;border-radius:6px;padding:1px 5px}
+#grapBtn .pip{position:absolute;bottom:-12px;width:22px;height:6px;border-radius:3px;background:linear-gradient(90deg,#ffd978 calc(var(--p,1)*100%),rgba(255,255,255,.18) 0)}
+#grapBtn .pip:nth-of-type(1){left:6px}#grapBtn .pip:nth-of-type(2){right:6px}
+@media (pointer:coarse){#grapBtn i{display:none}}
+@media (pointer:coarse) and (orientation:landscape){#grapBtn{right:calc(max(12px,env(safe-area-inset-right)) + 182px);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 52px)}}
+@media (pointer:coarse) and (orientation:portrait){#grapBtn{right:176px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 120px)}}
+.intro-card{max-width:600px}.intro-card h2{margin:4px 0 6px}
+.ctrls{list-style:none;padding:0;margin:12px 0;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;text-align:left}
+.ctrls li{font-size:14px;line-height:1.35}.ctrls b{color:#ffd978;margin-right:6px}
+@media (max-width:460px){.ctrls{grid-template-columns:1fr}}
+/* menus */
+.menu{display:grid;gap:10px;margin-top:12px}
+.menu .btn{width:100%}
+#made .card{width:min(720px,100%);text-align:left}
+#madeAtlas canvas{width:100%;image-rendering:pixelated;border-radius:10px;border:1px solid var(--line);display:block}
+#madeSprites{width:100%;border-radius:10px;background:#1a1030;border:1px solid var(--line);margin-top:8px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media (max-width:640px){.cols{grid-template-columns:1fr}}
+.list{margin:8px 0;padding-left:18px}.list li{margin:4px 0}
+#statsLive li b{color:var(--gold)}
+#endStats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+#endStats div{background:rgba(255,255,255,.06);border-radius:12px;padding:10px 4px}#endStats b{display:block;font:900 24px Nunito;color:var(--gold)}#endStats span{font-size:12px;color:var(--muted)}
+#endCode{margin:8px 0}#endCode b{font:900 20px ui-monospace,monospace;color:#ffe9a8;letter-spacing:.08em}
+#cardImg{width:100%;border-radius:12px;margin-top:10px;display:none}
+#sResult.ok{color:#8df0b0}#sResult.bad{color:#ff9cb0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* ---- speedrun HUD, settings */
+#delta{font:900 13px ui-monospace,Nunito,monospace;min-height:16px}#delta.ahead{color:#7dffa0}#delta.behind{color:#ff8a8a}#delta.gold{color:#ffd978}
+#splitPop{position:absolute;left:50%;top:22%;transform:translateX(-50%);padding:8px 18px;border-radius:12px;background:rgba(12,7,28,.82);border:1px solid var(--line);font:900 20px ui-monospace,Nunito,monospace;color:#fff;pointer-events:none;text-align:center;transition:opacity .4s}
+#splitPop .d{display:block;font-size:16px}#splitPop .ahead{color:#7dffa0}#splitPop .behind{color:#ff8a8a}#splitPop .gold{color:#ffd978}
+#countdown{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 160px Nunito,sans-serif;color:#fff6d2;text-shadow:0 0 40px rgba(255,190,80,.8),0 8px 0 #2a1240;pointer-events:none}
+#safeTag{position:absolute;left:50%;transform:translateX(-50%);top:max(66px,calc(env(safe-area-inset-top) + 60px));padding:6px 14px;font-weight:800;font-size:13px;color:#dffff3;background:rgba(18,70,56,.78);border-color:rgba(160,255,220,.55);box-shadow:0 0 18px rgba(120,255,200,.35)}#safeTag b{color:#9fffd6;letter-spacing:.12em;margin-right:6px}
+#speedo{position:absolute;right:max(12px,env(safe-area-inset-right));top:132px;padding:5px 10px;font:900 13px ui-monospace,Nunito,monospace;color:#dfe6ff}
+#grapHint{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);max-width:min(560px,90vw);padding:10px 16px;border-radius:14px;background:rgba(60,30,120,.9);border:2px solid #ffd978;box-shadow:0 0 24px rgba(255,210,120,.45);font-weight:900;font-size:15px;text-align:center;color:#fff;pointer-events:none;animation:pulseHint 1.2s ease-in-out infinite}
+@keyframes pulseHint{50%{box-shadow:0 0 36px rgba(255,210,120,.8)}}
+.gfxRow{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:10px;font-weight:900;font-size:13px;color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}.seg button{border:0;background:rgba(255,255,255,.04);color:#e9dcff;font:900 13px Nunito;padding:8px 12px;min-height:36px;cursor:pointer}.seg button.on{background:linear-gradient(180deg,#ffe8a6,#f0bd47);color:#2a1846}
+.btn.sm{min-height:36px;font-size:13px;padding:0 14px}
+#settings .card{width:min(540px,94vw);max-width:none;text-align:left;max-height:92vh;overflow:auto;padding-top:18px;padding-bottom:16px}#settings .set{display:grid;grid-template-columns:1fr auto;gap:2px 16px;align-items:center;margin:6px 0}#settings .set>*{min-height:34px;display:flex;align-items:center}#settings label{font-size:14px}#settings h2{margin:0 0 4px}#settings label{font-weight:800}#settings .set .v{font:800 12px ui-monospace,monospace;color:var(--muted);margin-left:6px}
+#settings input[type=range]{width:150px}#settings input[type=checkbox]{width:22px;height:22px}
+#end .card{max-height:94vh;overflow:auto}#endSplits{margin:10px auto 0;max-width:460px;font:800 13px ui-monospace,Nunito,monospace}#endSplits table{width:100%;border-collapse:collapse}#endSplits td{padding:3px 6px;border-bottom:1px solid rgba(255,255,255,.07);text-align:right}#endSplits td:first-child{text-align:left;color:var(--muted)}
+#endSplits .ahead{color:#7dffa0}#endSplits .behind{color:#ff8a8a}#endSplits .gold{color:#ffd978}#endSplits .sob{margin-top:6px;color:#e9dcff;text-align:center}
+#board .card{max-width:480px}#boardRows{font:800 14px ui-monospace,Nunito,monospace;text-align:left}#boardRows div{display:flex;justify-content:space-between;padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.07)}
+</style>
+</head>
+<body>
+<div id="view"></div>
+
+<div class="ov" id="loading"><div><div class="spinner"></div><div id="loadMsg" class="muted">Loading…</div></div></div>
+
+<div class="ov dim" id="title" hidden>
+  <div class="card title-card">
+    <img class="logo" id="logoImg" src="img/logo-winter.webp" alt="Winter Bakumon logo">
+    <div class="kicker">A Bakumon Christmas adventure</div>
+    <h1>Jirachi's Lost Wishes</h1>
+    <p>Jirachi's 12 wishes fell across the island. Find them all as fast as you can, and don't get caught by tonight's hunter! The fastest times win prizes.</p>
+    <div class="eventline">Bakumon Winter Speedrun · open until Jan 31 · bakumon.net</div>
+    <div class="feat">
+      <div><b>Explore</b>Village, caves, frozen sea and the dragon's mountain</div>
+      <div><b>Befriend</b>Pufflings, Frostfoxes, Glowmoths and Sparkits help you hunt</div>
+      <div><b>Build</b>Break and place blocks, glide from peaks</div>
+    </div>
+    <div class="row"><button class="btn" id="playBtn">Start the Wish Hunt</button><button class="btn ghost" id="freeBtn">Free play: new island</button></div>
+    <div class="row"><button class="btn imp" id="impBtn">Impossible mode</button></div>
+    <div class="gfxRow">Graphics <div class="seg" id="gfxSeg"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button></div><button class="btn ghost sm" id="settingsBtn">Settings</button><button class="btn ghost sm" id="boardBtn" hidden>Leaderboard</button></div>
+    <div class="cta">
+      <div class="kicker">Play the real adventure on Bakumon</div>
+      <div class="row"><button class="btn" id="joinBtn">How to join</button><a class="btn ghost" href="https://bakumon.net" target="_blank" rel="noopener">bakumon.net</a><a class="btn ghost" href="https://discord.gg/bakumon" target="_blank" rel="noopener">Discord</a></div>
+    </div>
+    <div class="small" id="controlsHint"></div>
+    <div class="small"><span id="bestLabel"></span> <span id="seedLabel"></span> · <a href="#" id="staffLink">Staff: check a Wish Card</a></div>
+  </div>
+</div>
+
+<div id="flash"></div>
+<div id="hud" hidden>
+  <button id="grapBtn" class="tb" hidden aria-label="Wish grapple (Q): 2 charges"><span>⤴</span><em class="pip"></em><em class="pip"></em><i>Q</i></button>
+  <button id="lightBtn" class="tb ready" aria-label="Wish light: burst of light that scares hunters away (R)"><span>☀</span><b></b><i>R</i></button>
+  <div id="topL" class="pill"><div id="stars"></div><div class="sline"><span><img id="hudLogo" src="img/logo-winter.webp" alt="Bakumon">Wishes</span><b id="starCount">0/12</b></div><div id="party"></div><div id="partyPanel" hidden></div></div>
+  <div id="compass" class="pill"><svg id="arrow" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="rgba(255,217,120,.12)" stroke="rgba(255,217,120,.6)"/><path d="M20 5 L28 26 L20 21 L12 26 Z" fill="#ffd36a" stroke="#fff4c8"/></svg><div><div id="hint">Follow the golden beams</div><div id="dist"></div></div></div>
+  <div id="topR"><div id="clock" class="pill"><div class="k">Time</div><div id="timer">0:00.00</div><div id="delta"></div><div id="dawn">Dawn in 12:00</div></div><button class="pill ibtn" id="muteBtn" aria-label="Sound">🔊</button><button class="pill ibtn" id="pauseBtn" aria-label="Pause">❚❚</button></div>
+  <div id="vignette"></div>
+  <div id="dangerArrow" hidden>▲</div>
+  <div id="bubbles"></div>
+  <div id="impTag" class="pill" hidden>IMPOSSIBLE MODE</div>
+  <div id="safeTag" class="pill" hidden><b>SAFE</b> hunters can’t reach you here</div>
+  <div id="speedo" class="pill" hidden>0.0 b/s</div>
+  <div id="splitPop" hidden></div>
+  <div id="countdown" hidden></div>
+  <div id="grapHint" hidden></div>
+  <div id="boost" class="pill" hidden>✦ Midnight blessing · +30% speed</div>
+  <div id="secret" hidden><div class="kicker">Secret found</div><div class="big">MIDNIGHT BLESSING</div><div>You found the island's secret. Its blessing makes you faster for the rest of the run!</div></div>
+  <div id="cross"></div>
+  <div id="prompt" class="pill" hidden></div>
+  <div id="toasts"></div>
+  <div id="fact" class="pill" hidden><img src="img/logo-winter.webp" alt=""><div><b>Did you know?</b><p></p></div></div>
+  <div id="hotbarWrap"><div id="selName"></div><div id="hotbar" class="pill"></div></div>
+  <canvas id="minimap" width="300" height="300"></canvas>
+  <div id="runBox" class="pill">Run time <b id="runTime">0:00</b></div>
+  <div id="debug" hidden></div>
+</div>
+
+<div id="touch" hidden>
+  <div id="joy"><div id="knob"></div></div>
+  <button class="tb" id="bJump" aria-label="Jump (hold to glide)">JUMP</button>
+  <button class="tb" id="bAct" aria-label="Break or befriend">✦</button>
+  <button class="tb" id="bPlace" aria-label="Place block">▣</button>
+</div>
+
+<div class="ov dim" id="intro" hidden>
+  <div class="card intro-card">
+    <div class="kicker" id="introMode">Wish Hunt</div>
+    <h2>Find all 12 wishes, fast!</h2>
+    <p class="muted">Follow the golden beams. The clock starts when you press Go. Once you find your first wish, something starts hunting you, so keep moving!</p>
+    <p class="muted" id="introImp" hidden style="color:#ffb3b3"><b>Impossible mode:</b> all four hunters wake at your first wish, close behind you. They are almost as fast as your sprint, turn sharply, never pause and never give up. Your wish light and grapple recharge slower. From 7 wishes their special moves recharge 2.5× faster. At 11 wishes four more arrive and every hunter moves twice as fast. Beat it for a special Impossible Card.</p>
+    <ul class="ctrls" id="introCtrls"></ul>
+    <div class="row"><button class="btn" id="introGo">Go!</button></div>
+  </div>
+</div>
+
+<div class="ov dim" id="posterView" hidden>
+  <div class="card poster-card">
+    <img id="posterImg" alt="">
+    <h2 id="posterTitle"></h2>
+    <p class="muted" id="posterSub"></p>
+    <p class="small">More on <b>bakumon.net</b> and in the Bakumon Discord</p>
+    <div class="row"><button class="btn" id="posterClose">Back to the hunt</button></div>
+  </div>
+</div>
+
+<div class="ov dim" id="setup" hidden>
+  <div class="card">
+    <div class="kicker" id="setupMode">Wish Hunt</div>
+    <h2>Choose your trainer</h2>
+    <label for="ign" class="muted" style="display:block;font-weight:800;margin-top:6px">Your name (use your Bakumon IGN, it goes on your Wish Card)</label>
+    <input id="ign" maxlength="16" placeholder="e.g. cerealACE" autocomplete="off" spellcheck="false" style="margin-top:8px">
+    <div class="small" id="ignMsg" role="status" style="color:#ff9cb0;min-height:18px"></div>
+    <div id="skins" class="skins" role="group" aria-label="Pick a skin"></div>
+    <div class="row"><button class="btn" id="setupGo">Let's go!</button><button class="btn ghost" id="setupBack">Back</button></div>
+  </div>
+</div>
+
+<div class="ov dim" id="paused" hidden>
+  <div class="card">
+    <h2>Paused</h2>
+    <div class="menu">
+      <button class="btn" id="resumeBtn">Resume</button>
+      <button class="btn ghost" id="joinBtn2">About Bakumon &amp; how to join</button>
+      <button class="btn ghost" id="madeBtn">How it's made</button>
+      <button class="btn ghost" id="restartBtn">Restart run (T)</button>
+      <button class="btn ghost" id="settingsBtn2">Settings</button>
+      <button class="btn ghost" id="qualityBtn" hidden>Graphics</button>
+      <button class="btn ghost" id="quitBtn">End this run</button>
+    </div>
+    <div class="small" id="controlsHint2"></div>
+  </div>
+</div>
+
+<div class="ov dim" id="settings" hidden>
+  <div class="card">
+    <h2>Settings</h2>
+    <div class="set">
+      <label>Graphics</label><div class="seg" id="gfxSeg2"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button></div>
+      <label for="sSens">Mouse / look sensitivity<span class="v" id="vSens"></span></label><input type="range" id="sSens" min="0.3" max="2.5" step="0.05">
+      <label for="sInvert">Invert look up/down</label><input type="checkbox" id="sInvert">
+      <label for="sFov">Field of view<span class="v" id="vFov"></span></label><input type="range" id="sFov" min="55" max="85" step="1">
+      <label for="sVol">Volume<span class="v" id="vVol"></span></label><input type="range" id="sVol" min="0" max="1" step="0.05">
+      <label for="sMusic">Music</label><input type="checkbox" id="sMusic">
+      <label for="sShake">Camera shake</label><input type="checkbox" id="sShake">
+      <label for="sSplits">Split times (vs your best)</label><input type="checkbox" id="sSplits">
+      <label for="sGhost">Ghost of your best run</label><input type="checkbox" id="sGhost">
+      <label for="sCount">3-2-1 countdown at the start</label><input type="checkbox" id="sCount">
+      <label for="sSpeedo">Speedometer</label><input type="checkbox" id="sSpeedo">
+    </div>
+    <div class="row"><button class="btn" id="settingsClose">Done</button><button class="btn ghost" id="resetPB">Reset my best times</button></div>
+    <div class="small" id="resetMsg" role="status"></div>
+  </div>
+</div>
+<div class="ov dim" id="board" hidden>
+  <div class="card">
+    <h2>Leaderboard</h2>
+    <div class="seg" id="boardSeg"><button data-m="hunt" class="on">Wish Hunt</button><button data-m="impossible">Impossible</button></div>
+    <div id="boardRows" style="margin-top:12px">Loading…</div>
+    <div class="row"><button class="btn" id="boardClose">Close</button></div>
+  </div>
+</div>
+<div class="ov dim" id="made" hidden>
+  <div class="card">
+    <h2>How it's made</h2>
+    <p class="muted">No downloaded art or models: everything below was generated by code when the page loaded.</p>
+    <div class="cols">
+      <div>
+        <div class="kicker">Texture atlas (painted in code)</div>
+        <div id="madeAtlas"></div>
+        <div class="kicker" style="margin-top:10px">Particle sprites</div>
+        <img id="madeSprites" alt="Generated particle sprites">
+      </div>
+      <div>
+        <div class="kicker">Systems</div>
+        <ul class="list">
+          <li>Island built from layered noise: hills, a mountain, caves, frozen sea, pine forests and a village</li>
+          <li>Minecraft-style lighting: sunlight and two coloured lights flood through the blocks</li>
+          <li>Smooth shading and soft corner shadows on every block face</li>
+          <li>Creatures move by code, not keyframes: hops, trotting legs, springy tails and ears</li>
+          <li>The dragon is a 30-part chain following its own flight path</li>
+          <li>All music and sound effects are synthesised live</li>
+        </ul>
+        <div class="kicker">Live numbers</div>
+        <ul class="list" id="statsLive"></ul>
+      </div>
+    </div>
+    <div class="row"><button class="btn" id="madeClose">Close</button></div>
+  </div>
+</div>
+
+<div class="ov dim" id="over" hidden>
+  <div class="card">
+    <div class="kicker">Caught!</div>
+    <h2 id="overTitle">The Yeti carried you off!</h2>
+    <div id="overStats" class="statsrow"></div>
+    <p class="muted">Every run is different: new hunters, new spawns. The clock starts over.</p>
+    <div class="row"><button class="btn" id="tryBtn">Try again</button><button class="btn ghost" id="overMenuBtn">Menu</button></div>
+  </div>
+</div>
+
+<div class="ov dim" id="end" hidden>
+  <div class="card">
+    <img src="img/logo-winter.webp" alt="" style="width:90px;height:90px;margin:-64px auto 0;display:block">
+    <h2 id="endTitle">All 12 wishes found!</h2>
+    <p id="endSub" class="muted"></p>
+    <div id="endStats"></div>
+    <div id="endSplits"></div>
+    <div id="endCode"></div>
+    <div class="row"><button class="btn" id="cardBtn">Save Wish Card</button><button class="btn ghost" id="againBtn">Play again</button><button class="btn ghost" id="menuBtn">Menu</button></div>
+    <div class="small" id="cardMsg" role="status"></div>
+    <div class="cta"><div class="kicker">Now play it for real</div>
+      <div class="muted">Catch, build, battle and celebrate Christmas with the Bakumon community.</div>
+      <div class="row"><button class="btn" id="joinBtn3">How to join</button><a class="btn ghost" href="https://bakumon.net" target="_blank" rel="noopener">bakumon.net</a><a class="btn ghost" href="https://discord.gg/bakumon" target="_blank" rel="noopener">Discord</a></div></div>
+    <img id="cardImg" alt="Your Wish Card: press and hold or right-click to save">
+  </div>
+</div>
+
+<div class="ov dim" id="info" hidden>
+  <div class="card">
+    <div class="kicker">Bakumon Hall</div>
+    <h2>Welcome to Bakumon</h2>
+    <p class="muted">A Minecraft Cobblemon community: explore, catch Pokémon, build, battle, collect, trade, or just hang out with friends. There's no right way to play, just play your way!</p>
+    <div class="tabs"><button data-tab="join">How to join</button><button data-tab="events">Past events</button><button data-tab="community">Community</button><button data-tab="web">bakumon.net</button></div>
+    <div class="pane" id="pane-join">
+      <ol>
+        <li><b>Join the Discord</b> at <a href="https://discord.gg/bakumon" target="_blank" rel="noopener">discord.gg/bakumon</a>. Whitelisting, support tickets and guides all happen there.</li>
+        <li><b>Get whitelisted.</b> Ask a current Bakumon player to vouch for you, or ask for a staff interview. Vouches must be real.</li>
+        <li><b>Install the "Bakumon Official" modpack</b> from CurseForge.</li>
+        <li><b>Follow the full join guide</b> on <a href="https://bakumon.net" target="_blank" rel="noopener">bakumon.net</a> and play your way!</li>
+      </ol>
+    </div>
+    <div class="pane" id="pane-events" hidden>
+      <div class="ev"><h3>Jirachi's Wishes &amp; Wonders</h3><small>Sat Dec 26 · 9 PM PH · Christmas event</small><p>Professor's Bakumon Trivia, Bring Me Okami!, Bakumon's Got Talent and the Bakumon Christmas Raffle.</p></div>
+      <div class="ev"><h3>Night of Tricks and Treats</h3><small>Oct 29 · Halloween</small><p>Trainers trick-or-treated staff and player teams for candy or a battle, with a Final Boss run by the Professor. About 80 trainers online at the peak.</p></div>
+      <div class="ev"><h3>Creep Couture</h3><small>Oct 29 · costume contest</small><p>A judged Halloween costume show with a 100-point scorecard.</p></div>
+      <div class="ev"><h3>Bakumon KP Grand Prix</h3><small>Nov 7–8 · by Team Kow-Pal</small><p>Double Trouble battles, the Unova Circuit race and the Flavor Showcase.</p></div>
+      <div class="ev"><h3>Double Down</h3><small>Dec 5 &amp; 12 · by Team Haze</small><p>A duo doubles tournament with a live bracket website. The champions won Latios and Latias.</p></div>
+    </div>
+    <div class="pane" id="pane-community" hidden>
+      <p>Usually <b>40 to 90 trainers</b> are online, about 57 on average. Player teams host and join events, like:</p>
+      <div class="chips"><span>Team Rocket</span><span>Team Kow-Pal</span><span>Wang Familia</span><span>Yamazaki Syndicate</span><span>Team Haze</span><span>Moon Dwellers</span><span>Roscenthal</span><span>The Commandmentz</span><span>Team X</span></div>
+      <ul>
+        <li>Claim your land and keep what you build.</li>
+        <li>Nurse Joys and Cobble Merchants are shared, so every trainer can find them.</li>
+        <li>BakuBot on Discord runs the whitelist and support tickets.</li>
+        <li>Any staff member, from Helper to the Professor, can run events.</li>
+      </ul>
+    </div>
+    <div class="pane" id="pane-web" hidden>
+      <p><b>bakumon.net</b> is the Bakumon community site: Pokémon spawn data, an item reference for Cobblemon, and server info.</p>
+      <div class="row"><a class="btn" href="https://bakumon.net" target="_blank" rel="noopener">Open bakumon.net</a><a class="btn ghost" href="https://discord.gg/bakumon" target="_blank" rel="noopener">Join the Discord</a></div>
+    </div>
+    <div class="row"><button class="btn ghost" id="infoClose">Close</button></div>
+  </div>
+</div>
+
+<div class="ov dim" id="staff" hidden>
+  <div class="card">
+    <h2>Check a Wish Card</h2>
+    <p class="muted">Type what's on the player's Wish Card.</p>
+    <div class="menu">
+      <input id="sName" placeholder="IGN on the card">
+      <div class="grid2"><input id="sStars" placeholder="Wishes (12)" inputmode="numeric" value="12"><input id="sTime" placeholder="Time, e.g. 7:42.18"></div>
+      <input id="sCode" placeholder="Code, e.g. ABC-DEF" style="text-transform:uppercase">
+      <label style="display:flex;gap:8px;align-items:center;justify-content:center;font-weight:800"><input type="checkbox" id="sDragon" style="width:20px;min-height:20px"> Card shows a purple Midnight Blessing badge</label>
+      <label style="display:flex;gap:8px;align-items:center;justify-content:center;font-weight:800"><input type="checkbox" id="sImp" style="width:20px;min-height:20px"> It's an Impossible mode card (red)</label>
+      <button class="btn" id="staffCheck">Check</button>
+      <div id="sResult" role="status"></div>
+      <button class="btn ghost" id="staffClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function(){ const t = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    const h = t ? 'Left side: move · Right side: look · JUMP (hold to glide) · ✦ break or befriend · ▣ place · ☀ wish light · hold ⤴ to grapple (4+ wishes)' : 'WASD move · Mouse to look (Esc frees the mouse) · Space jump, hold to glide · Shift run · Click or F: break · E: befriend / read · Right-click or G: place · 1–6 blocks · R: wish light · Hold Q: grapple (4+ wishes) · T: instant restart · Tab: party';
+    document.getElementById('controlsHint').textContent = h; document.getElementById('controlsHint2').textContent = h; })();
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
