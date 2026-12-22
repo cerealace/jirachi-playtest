@@ -43,7 +43,9 @@ export class Extras {
   constructor(scene, world, halo) {
     this.scene = scene; this.world = world; this.halo = halo; this.root = new THREE.Group(); scene.add(this.root);
     this.birds = []; this.flags = []; this.flames = []; this.spawnT = 1; this.t = 0;
-    this.buildLights(); this.buildDecor(); this.buildBorder();
+    this.buildLights(); this.buildDecor();
+    this.small = this.root.children.filter(o => (o.isGroup || (o.isMesh && !o.isInstancedMesh)) && o !== this.havenDome); // hidden when far away (see hideFar in main.js)
+    this.buildBorder();
   }
   dispose() { this.scene.remove(this.root); this.birds = []; }
 
@@ -93,9 +95,9 @@ export class Extras {
     for (const d of dec) {
       if (d.kind === 'camp') {
         const [bg, fg] = TEAM_COL[d.team] || ['#22163a', '#ffe9a8'];
-        const pole = new THREE.Mesh(new THREE.BoxGeometry(.14, 4.2, .14), wood); pole.position.set(d.flag.x, d.flag.y + 2.1, d.flag.z); this.root.add(pole);
+        const pole = new THREE.Mesh(new THREE.BoxGeometry(.14, 4.2, .14), wood); pole.position.set(d.flag.x, d.flag.y + 2.1, d.flag.z); this.root.add(pole); pole.userData.flag = 1;
         const cloth = twoSided(textTex([[d.team.toUpperCase(), d.team.length > 14 ? 26 : 34], ['BAKUMON', 22]], 320, 160, bg, fg), 2.2, 1.1, .7);
-        cloth.position.set(d.flag.x + 1.17, d.flag.y + 3.55, d.flag.z); this.root.add(cloth); this.flags.push({ g: cloth, ph: Math.random() * 6, x: d.flag.x });
+        cloth.position.set(d.flag.x + 1.17, d.flag.y + 3.55, d.flag.z); this.root.add(cloth); cloth.userData.flag = 1; this.flags.push({ g: cloth, ph: Math.random() * 6, x: d.flag.x });
         this.fire(d.x, d.y - .55, d.z);
       } else if (d.kind === 'haven') {
         // a barely-there dome and a slow ring of motes mark the edge; the fire and a little sign sit in the middle

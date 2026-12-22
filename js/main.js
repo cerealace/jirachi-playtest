@@ -21,6 +21,7 @@ const OFFICIAL_SEED = CONFIG.season.officialSeed; // Wish Hunt island: same for 
 const SEASON_OVER = Date.now() >= Date.parse(CONFIG.season.until);
 const NIGHT = CONFIG.nightMinutes * 60; // seconds until dawn (the run's time limit)
 const store = { get(k, d) { try { const v = localStorage.getItem('bkm-wishes:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('bkm-wishes:' + k, JSON.stringify(v)); } catch (e) { } } };
+const isPhone = matchMedia('(pointer: coarse)').matches; // phones and tablets, not laptops that also have a touchscreen
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // player settings (Settings button on the title screen and in the pause menu)
@@ -49,12 +50,12 @@ const outPass = new OutputPass(); gradeOutput(outPass); composer.addPass(bloom);
 let quality = store.get('gfx', 'medium'); // Low / Medium / High: Medium by default, change it on the title screen or in Settings
 function applyQuality() {
   const dpr = devicePixelRatio || 1;
-  const pr = quality === 'high' ? Math.min(2, dpr) : quality === 'medium' ? Math.min(1.35, dpr) : Math.min(.85, dpr);
+  const pr = quality === 'high' ? Math.min(2, dpr) : quality === 'medium' ? Math.min(isPhone ? 1 : 1.35, dpr) : Math.min(.85, dpr);
   renderer.setPixelRatio(pr); composer.setPixelRatio(pr);
   bloom.enabled = quality !== 'low';
   terrainMat.defines = quality === 'low' ? {} : quality === 'medium' ? { FANCY: 1 } : { FANCY: 1, RELIEF: 1 }; terrainMat.needsUpdate = true;
   const aa = quality === 'high' ? 2 : 0; for (const rt of [composer.renderTarget1, composer.renderTarget2]) if (rt.samples !== aa) { rt.samples = aa; rt.dispose(); } // smooth block edges on High
-  renderer.shadowMap.enabled = quality !== 'low';
+  renderer.shadowMap.enabled = quality !== 'low' && !isPhone; // phones keep the soft shadows under characters
   moon.shadow.mapSize.set(quality === 'high' ? 2048 : 1024, quality === 'high' ? 2048 : 1024);
   if (moon.shadow.map) { moon.shadow.map.dispose(); moon.shadow.map = null; }
   camera.far = quality === 'low' ? 320 : quality === 'medium' ? 600 : 900; camera.updateProjectionMatrix();
@@ -88,7 +89,6 @@ moon.castShadow = true; moon.shadow.bias = -0.0006; moon.shadow.normalBias = .04
 Object.assign(moon.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 220 });
 scene.add(moon, moon.target);
 const MOON_DIR = new THREE.Vector3(-.45, .55, -.7).normalize();
-const mothLight = new THREE.PointLight(0x8ff0ff, 0, 16, 1.6); scene.add(mothLight);
 
 const sky = makeSky(); scene.add(sky);
 const snow = makeSnow(isTouch ? 1800 : 3200); scene.add(snow);
@@ -670,8 +670,8 @@ function updateHunters(dt) {
   }
   const danger = nc ? Math.max(0, 1 - nearest / 14) : 0;
   // up close: a red glow around the hunter and a shaking camera
-  dangerLight.intensity += ((nc && nearest < 12 ? (1 - nearest / 12) ** 2 * 40 : 0) - dangerLight.intensity) * Math.min(1, dt * 6);
-  if (nc) dangerLight.position.set(nc.pos.x, nc.pos.y + 1.6, nc.pos.z);
+  dangerLight.k += ((nc && nearest < 12 ? (1 - nearest / 12) ** 2 * 40 : 0) - dangerLight.k) * Math.min(1, dt * 6);
+  if (nc) dangerLight.pos.set(nc.pos.x, nc.pos.y + 1.6, nc.pos.z);
   if (nc && nearest < 8) cam.shake = Math.max(cam.shake, (1 - nearest / 8) ** 2 * .14);
   $('vignette').style.opacity = (danger * .85).toFixed(2);
   const da = $('dangerArrow');
@@ -776,7 +776,7 @@ function resetRun() {
   trainer.setVisible(true); trainer.root.scale.setScalar(1);
   clearHunters(); hunter = Object.keys(CHASERS)[Math.floor(Math.random() * 4)]; nextSpawn = 22; allOut = false; impPack = 0; metHunter = {}; caught = null; riding = 0; dragonRider = false;
   lightCd = 0; lightCharge = 0; lightWave = 0;
-  grap = null; grapCd = [0, 0]; grapUnlocked = false; fling = false; invuln = 0; missHook = null; dangerLight.intensity = 0; rope.visible = hookMesh.visible = false;
+  grap = null; grapCd = [0, 0]; grapUnlocked = false; fling = false; invuln = 0; missHook = null; dangerLight.k = 0; rope.visible = hookMesh.visible = false;
   $('over').hidden = true; $('secret').hidden = true; $('vignette').style.opacity = 0; $('dangerArrow').hidden = true; $('boost').hidden = true;
   partyOpen = false; partyUnlock = false; $('partyPanel').hidden = true; playerSafe = false; $('safeTag').hidden = true;
   updateHotbar(); updateStarsHUD(); updatePartyHUD(); srReset();
@@ -914,8 +914,15 @@ let lightCd = 0, lightCharge = 0, lightWave = 0;
 const glowMatL = () => new THREE.SpriteMaterial({ map: halo, color: 0xfff0c0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0, fog: false });
 const chestGlow = new THREE.Sprite(glowMatL()); scene.add(chestGlow);
 const waveSpr = new THREE.Sprite(glowMatL()); scene.add(waveSpr);
+// Every light costs time on every pixel, so one real light is shared: wish light first, then a hunter's red glow, then a Glowmoth's lantern.
 const lightPt = new THREE.PointLight(0xfff0c8, 0, 40, 1.4); scene.add(lightPt);
-const dangerLight = new THREE.PointLight(0xff2a2a, 0, 16, 1.6); scene.add(dangerLight);
+const wishGlow = { k: 0, pos: new THREE.Vector3(), color: new THREE.Color(0xfff0c8), far: 40, decay: 1.4 };
+const dangerLight = { k: 0, pos: new THREE.Vector3(), color: new THREE.Color(0xff2a2a), far: 16, decay: 1.6 };
+const mothLight = { k: 0, pos: new THREE.Vector3(), color: new THREE.Color(0x8ff0ff), far: 16, decay: 1.6 };
+function shareLight() {
+  const l = wishGlow.k > .05 ? wishGlow : dangerLight.k > Math.max(.05, mothLight.k) ? dangerLight : mothLight;
+  lightPt.color.copy(l.color); lightPt.distance = l.far; lightPt.decay = l.decay; lightPt.intensity = l.k; lightPt.position.copy(l.pos);
+}
 function castLight() {
   if (state !== 'play' || lightCharge > 0 || riding > 0) return;
   if (lightCd > 0) { sound.fail(); toast(`Wish light recharging: ${Math.ceil(lightCd)}s`, 1200); return; }
@@ -939,7 +946,7 @@ function updateLight(dt) {
   chestGlow.material.opacity = k > 0 ? .35 + k * .65 : 0;
   if (k > 0 && Math.random() < dt * 60) { const a = Math.random() * 6.28, r = 1.2 + Math.random(); parts.emit(p.x + Math.cos(a) * r, p.y + .4 + Math.random() * 1.6, p.z + Math.sin(a) * r, { vy: .6, life: .5, size: .25, kind: 1, color: [1, .92, .6] }); }
   if (lightWave > 0) { lightWave = Math.max(0, lightWave - dt * 2.2); const w = 1 - lightWave; waveSpr.position.set(p.x, p.y + 1.1, p.z); waveSpr.scale.setScalar(2 + w * 34); waveSpr.material.opacity = lightWave * lightWave * .7; } else waveSpr.material.opacity = 0;
-  lightPt.position.set(p.x, p.y + 1.4, p.z); lightPt.intensity = k * 30 + lightWave * 80;
+  wishGlow.pos.set(p.x, p.y + 1.4, p.z); wishGlow.k = k * 30 + lightWave * 80;
   const b = $('lightBtn'), ready = lightCd <= 0 && lightCharge <= 0;
   b.classList.toggle('ready', ready); b.style.setProperty('--p', ready ? 1 : (1 - lightCd / (impossible ? IMP.lightCd : LIGHT_CD)).toFixed(3));
   const t = ready ? '' : lightCharge > 0 ? '' : Math.ceil(lightCd) + 's'; if (b.dataset.t !== t) { b.dataset.t = t; b.querySelector('b').textContent = t; }
@@ -1584,8 +1591,8 @@ function update(dt) {
   for (const c of creatures) { if (!c.party && c.pos.distanceToSquared(p) > 90 * 90) continue; c.update(dt, time, G); }
   // creature perks
   const moth = party.find(c => c.kind === 'glowmoth');
-  mothLight.intensity += ((moth ? 4.5 : 0) - mothLight.intensity) * Math.min(1, dt * 2);
-  mothLight.position.set(p.x, p.y + 3, p.z);
+  mothLight.k += ((moth ? 4.5 : 0) - mothLight.k) * Math.min(1, dt * 2);
+  mothLight.pos.set(p.x, p.y + 3, p.z);
   if (party.some(c => c.kind === 'frostfox')) {
     sniffT -= dt;
     if (sniffT < 0) {
@@ -1618,7 +1625,7 @@ function update(dt) {
   }
   // dragon: first close pass triggers a roar
   dragon.update(dt); checkSecret(dt);
-  for (const n of npcs) { const near = n.pos.distanceToSquared(p) < 64 * 64; n.char.root.visible = near; if (near) n.update(dt, time, p); }
+  for (const n of npcs) if (n.pos.distanceToSquared(p) < 48 * 48) n.update(dt, time, p);
   if (state !== 'play' && locked()) document.exitPointerLock();
   if (state === 'play' && !window.__g?.freeze) updateHunters(dt); else if (window.__g?.freeze) chasers.forEach(c => { c.yaw = Math.atan2(camera.position.x - c.pos.x, camera.position.z - c.pos.z); c.animate(dt, 3); c.t += dt; });
   if (dragonRider && Math.hypot(v.x, v.z) > 3 && Math.random() < .4) parts.emit(p.x + (Math.random() - .5) * .5, p.y + .3, p.z + (Math.random() - .5) * .5, { vy: .3, life: .7, size: .3, kind: 1, color: [.75, .5, 1] });
@@ -1658,10 +1665,24 @@ function titleCamera(t) {
   camera.lookAt(pk.x * .6 + c * .4, SEA + 16, pk.z * .6 + c * .4);
 }
 
+// Small things far away aren't drawn: each one is many separate parts, and at that distance they are a few pixels in the fog.
+// Hunters, wishes, the dragon, birds, party friends and the floating logo are never hidden.
+const DRAW = { creature: 40, sparkit: 70, npc: 40, small: 45, banner: 75 };
+function hideFar() {
+  const c = camera.position, wide = state === 'title' ? 2.2 : 1;
+  const near = (p, far) => (p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2 < (far * wide) ** 2;
+  for (const k of creatures) k.group.visible = k.party || near(k.pos, k.kind === 'sparkit' ? DRAW.sparkit : DRAW.creature);
+  for (const n of npcs) n.char.root.visible = near(n.pos, DRAW.npc);
+  for (const list of [signs, posterObjs]) for (const o of list) o.visible = near(o.position, DRAW.small);
+  for (const o of dressing) if (o !== emblem) o.visible = near(o.position, DRAW.banner); // banners and boards help players find their way
+  if (extras) for (const o of extras.small) o.visible = near(o.position, o.userData.flag ? DRAW.banner : DRAW.small);
+}
+
 // block light on everyone nearby, contact shadows, footprints and frosty breath
 let stepAcc = 0, stepSide = 1, breathT = 2;
 function updateLook(dt) {
   if (window.__studio || !world) return;
+  hideFar(); shareLight();
   const c = state === 'title' ? camera.position : player.pos; marks.begin();
   const see = (o, group, pos, size, far) => { if (!group.visible || pos.distanceToSquared(c) > far * far) return; lightAt(o.lit || (o.lit = makeLit(group)), world, pos, dt); if (size) marks.blob(world, pos, size); };
   if (trainer && state !== 'title') see(trainer, trainer.root, player.pos, 1.1, 99);
@@ -1900,7 +1921,7 @@ if (DEV) {
   setInterval(() => { if (!player) return; const p = player.pos; info.innerHTML = `DEV MODE · ${fps} fps<br>x ${p.x.toFixed(1)} y ${p.y.toFixed(1)} z ${p.z.toFixed(1)}<br>wishes ${found}/12 · hunters ${chasers.length} · birds ${extras ? extras.birds.length : 0}`; }, 250);
 }
 
-  if (navigator.webdriver || /[?&]devtest=1/.test(location.search)) window.__g = { camera, scene, emblem: () => emblem, hideWorld(on) {
+  if (navigator.webdriver || /[?&]devtest=1/.test(location.search)) window.__g = { look: updateLook, light: () => ({ pt: lightPt, wish: wishGlow, danger: dangerLight, moth: mothLight }), camera, scene, emblem: () => emblem, hideWorld(on) {
     const vis = !on; sky.visible = vis; snow.visible = vis; seaPlane.visible = vis; chunks.forEach(c => c.visible = vis); dressing.forEach(o => o.visible = vis);
     npcs.forEach(n => n.char.root.visible = vis); creatures.forEach(c => c.group.visible = vis); starObjs.forEach(o => o.visible = vis); signs.forEach(o => o.visible = vis); hl.visible = false; parts.points.visible = vis; partsN.points.visible = vis; debris.mesh.visible = vis;
     scene.fog = on ? null : new THREE.FogExp2(0x1d1a44, .0105); scene.background = on ? new THREE.Color(0, 1, 0) : null; hemi.intensity = on ? 2.6 : 1.15; moon.intensity = on ? 2.4 : 2; hemi.color.set(on ? 0xd8dcff : 0x8090ff); hemi.groundColor.set(on ? 0x6a5a90 : 0x2a2244); window.__studio = on; bloom.enabled = !on && quality !== 'low';
