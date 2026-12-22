@@ -188,7 +188,7 @@ a.btn{text-decoration:none}
 #endStats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
 #endStats div{background:rgba(255,255,255,.06);border-radius:12px;padding:10px 4px}#endStats b{display:block;font:900 24px Nunito;color:var(--gold)}#endStats span{font-size:12px;color:var(--muted)}
 #endCode{margin:8px 0}#endCode b{font:900 20px ui-monospace,monospace;color:#ffe9a8;letter-spacing:.08em}
-#cardImg{width:100%;border-radius:12px;margin-top:10px;display:none}
+#cardImg,#overImg{width:100%;border-radius:12px;margin-top:10px;display:none}
 #sResult.ok{color:#8df0b0}#sResult.bad{color:#ff9cb0}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 
@@ -387,7 +387,9 @@ a.btn{text-decoration:none}
     <h2 id="overTitle">The Yeti carried you off!</h2>
     <div id="overStats" class="statsrow"></div>
     <p class="muted">Every run is different: new hunters, new spawns. The clock starts over.</p>
-    <div class="row"><button class="btn" id="tryBtn">Try again</button><button class="btn ghost" id="overMenuBtn">Menu</button></div>
+    <div class="row"><button class="btn" id="tryBtn">Try again</button><button class="btn ghost" id="overRouteBtn">Save route map</button><button class="btn ghost" id="overMenuBtn">Menu</button></div>
+    <div class="small" id="overMsg" role="status"></div>
+    <img id="overImg" alt="">
   </div>
 </div>
 
@@ -399,12 +401,12 @@ a.btn{text-decoration:none}
     <div id="endStats"></div>
     <div id="endSplits"></div>
     <div id="endCode"></div>
-    <div class="row"><button class="btn" id="cardBtn">Save Wish Card</button><button class="btn ghost" id="againBtn">Play again</button><button class="btn ghost" id="menuBtn">Menu</button></div>
+    <div class="row"><button class="btn" id="cardBtn">Save Wish Card</button><button class="btn ghost" id="routeBtn">Save route map</button><button class="btn ghost" id="againBtn">Play again</button><button class="btn ghost" id="menuBtn">Menu</button></div>
     <div class="small" id="cardMsg" role="status"></div>
+    <img id="cardImg" alt="Your Wish Card: press and hold or right-click to save">
     <div class="cta"><div class="kicker">Now play it for real</div>
       <div class="muted">Catch, build, battle and celebrate Christmas with the Bakumon community.</div>
       <div class="row"><button class="btn" id="joinBtn3">How to join</button><a class="btn ghost" href="https://bakumon.net" target="_blank" rel="noopener">bakumon.net</a><a class="btn ghost" href="https://discord.gg/bakumon" target="_blank" rel="noopener">Discord</a></div></div>
-    <img id="cardImg" alt="Your Wish Card: press and hold or right-click to save">
   </div>
 </div>
 

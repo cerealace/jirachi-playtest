@@ -13,6 +13,7 @@ import { Chaser, CHASERS } from './chasers.js';
 import { mulberry32 } from './noise.js';
 import { Extras } from './extras.js';
 import { terrainMaterial, glowMaterial, makeLit, lightAt, gradeOutput, horizonColor, GroundMarks, fx } from './shading.js';
+import { Route, drawRoute } from './route.js';
 import { CONFIG } from './config.js';
 import * as API from './api.js';
 
@@ -706,6 +707,7 @@ function updateCaught(dt) {
   if (caughtT > 2.8 && $('over').hidden) {
     $('overTitle').textContent = c.def.caught;
     $('overStats').innerHTML = `<div><b>${found}/12</b><span>wishes</span></div><div><b>${fmtCs(Math.round(runTime * 100))}</b><span>time</span></div><div><b>${party.length}</b><span>friends</span></div>`;
+    $('overRouteBtn').hidden = !route.pts.length; $('overMsg').textContent = ''; $('overImg').style.display = 'none';
     $('over').hidden = false; $('hud').hidden = true; $('hud').classList.remove('cine');
   }
 }
@@ -1171,7 +1173,7 @@ function nearestStar(from) {
   return best;
 }
 function collectStar(o) {
-  const s = o.userData.s; s.found = true; found++; srSplit(found);
+  const s = o.userData.s; s.found = true; found++; srSplit(found); route.wish(s.x, s.z, runSplits[found - 1]);
   o.userData.collectT = 0; sound.star(found);
   parts.burst(s.x, s.y, s.z, 60, { speed: 7, life: 1.4, size: .5, kind: 1, colors: [[1, .85, .4], [1, .95, .8], [.8, .6, 1]] });
   parts.burst(s.x, s.y, s.z, 24, { speed: 3, life: 1.8, size: .9, kind: 3, color: [1, .8, .35], up: 2 });
@@ -1362,6 +1364,7 @@ function endRun(won) {
   $('cardBtn').textContent = impossible && won ? 'Save Impossible Card' : 'Save Wish Card';
   if (DEV) $('endCode').innerHTML = 'Developer mode run: no Wish Card code.';
   srEnd(won);
+  $('routeBtn').hidden = !route.pts.length;
   $('end').hidden = false; $('cardImg').style.display = 'none'; $('cardMsg').textContent = '';
   finaleObjs.forEach(o => scene.remove(o)); finaleObjs = [];
 }
@@ -1390,8 +1393,20 @@ async function wishCard() {
   const fname = `Wish Card - ${(ign || 'Trainer').replace(/[^A-Za-z0-9_ -]/g, '')}.png`;
   if (dl) { try { await dl.save({ filename: fname, data: blob }); $('cardMsg').textContent = 'Wish Card saved. Post it in Discord!'; return; } catch (e) { if (e && e.code === 'declined') { $('cardMsg').textContent = 'Save cancelled.'; return; } } }
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname; document.body.append(a); a.click(); a.remove(); } catch (e) { }
-  const img = $('cardImg'); img.src = URL.createObjectURL(blob); img.style.display = 'block';
+  const img = $('cardImg'); img.src = URL.createObjectURL(blob); img.alt = 'Your card: press and hold or right-click to save'; img.style.display = 'block';
   $('cardMsg').textContent = 'If it didn\u2019t download: press and hold (or right-click) the card and save the image.';
+}
+
+// the route map: drawn only when the button is pressed, after a finished run or after being caught
+async function routeCard(end, msg, img) {
+  const cs = end === 'caught' ? Math.round(runTime * 100) : lastResult.cs, mode = !official ? 'Free play island' : impossible ? 'Impossible mode' : 'Wish Hunt';
+  const c = drawRoute(route, { base: mapBase, size: W, name: (ign || 'Trainer').slice(0, 18), title: `${mode}${DEV ? ' (developer run)' : ''} \u00b7 ${found}/12 wishes`, cs, end, logo: logoImg.complete ? logoImg : null, footer: 'bakumon.net \u00b7 discord.gg/bakumon' });
+  const blob = await new Promise(res => c.toBlob(res, 'image/png')), fname = `Route Map - ${(ign || 'Trainer').replace(/[^A-Za-z0-9_ -]/g, '')}.png`;
+  if (img.src) URL.revokeObjectURL(img.src);
+  img.src = URL.createObjectURL(blob); img.alt = 'Your route map: press and hold or right-click to save'; img.style.display = 'block';
+  if (dl) { try { await dl.save({ filename: fname, data: blob }); msg.textContent = 'Route map saved.'; return; } catch (e) { if (e && e.code === 'declined') { msg.textContent = 'Save cancelled.'; return; } } }
+  try { const a = document.createElement('a'); a.href = img.src; a.download = fname; document.body.append(a); a.click(); a.remove(); } catch (e) { }
+  msg.textContent = 'If it didn\u2019t download: press and hold (or right-click) the map below and save the image.';
 }
 
 // Impossible mode: a special completion card, red and gold
@@ -1421,7 +1436,7 @@ async function impossibleCard() {
   const fname = `Impossible Card - ${(ign || 'Trainer').replace(/[^A-Za-z0-9_ -]/g, '')}.png`;
   if (dl) { try { await dl.save({ filename: fname, data: blob }); $('cardMsg').textContent = 'Impossible Card saved. Send it in a ticket!'; return; } catch (e) { if (e && e.code === 'declined') { $('cardMsg').textContent = 'Save cancelled.'; return; } } }
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname; document.body.append(a); a.click(); a.remove(); } catch (e) { }
-  const img = $('cardImg'); img.src = URL.createObjectURL(blob); img.style.display = 'block';
+  const img = $('cardImg'); img.src = URL.createObjectURL(blob); img.alt = 'Your card: press and hold or right-click to save'; img.style.display = 'block';
   $('cardMsg').textContent = 'If it didn\u2019t download: press and hold (or right-click) the card and save the image.';
 }
 
@@ -1516,6 +1531,8 @@ $('muteBtn').addEventListener('click', () => { sound.init(); sound.setMuted(!sou
 $('againBtn').addEventListener('click', () => startGame(seed));
 $('menuBtn').addEventListener('click', () => { clearHunters(); $('end').hidden = true; $('title').hidden = false; $('hud').hidden = true; $('touch').hidden = true; state = 'title'; if (trainer) trainer.setVisible(false); });
 $('cardBtn').addEventListener('click', () => lastResult && lastResult.imp && lastResult.code ? impossibleCard() : wishCard());
+$('routeBtn').addEventListener('click', () => routeCard(lastResult.won ? 'won' : 'dawn', $('cardMsg'), $('cardImg')));
+$('overRouteBtn').addEventListener('click', () => routeCard('caught', $('overMsg'), $('overImg')));
 $('tryBtn').addEventListener('click', () => { $('over').hidden = true; startGame(seed); });
 $('overMenuBtn').addEventListener('click', () => { $('over').hidden = true; $('title').hidden = false; $('hud').hidden = true; state = 'title'; clearHunters(); trainer.setVisible(false); });
 $('staffLink').addEventListener('click', e => { e.preventDefault(); $('staff').hidden = false; });
@@ -1742,7 +1759,9 @@ let countdownEnd = 0, runSplits = [], ghostRec = [], ghostAcc = 0, ghostChar = n
 const fixedIsland = () => seed === OFFICIAL_SEED && !SEASON_OVER;
 const runKey = () => (impossible ? 'imp' : 'hunt') + '-' + seed;
 const short = cs => cs < 6000 ? (cs / 100).toFixed(2) : fmtCs(cs), sgn = cs => (cs < 0 ? '\u2212' : '+') + short(Math.abs(cs));
+const route = new Route();
 function srReset() {
+  route.clear();
   runSplits = []; ghostRec = []; ghostAcc = 0; $('delta').textContent = ''; $('delta').className = ''; $('splitPop').hidden = true; hideGrapHint();
   pbRun = fixedIsland() ? store.get('pb:' + runKey(), null) : null; golds = fixedIsland() ? store.get('gold:' + runKey(), null) : null;
   if (ghostChar) { scene.remove(ghostChar.root); ghostChar = null; }
@@ -1769,6 +1788,7 @@ function srSplit(n) {
 }
 function srTick(dt) {
   if (deltaT > 0) { deltaT -= dt; if (deltaT <= .4) $('splitPop').style.opacity = Math.max(0, deltaT / .4); if (deltaT <= 0) $('splitPop').hidden = true; }
+  route.tick(dt, player.pos.x, player.pos.z, riding > 0);
   if (fixedIsland()) { ghostAcc += dt; while (ghostAcc >= .1) { ghostAcc -= .1; const p = player.pos; ghostRec.push([+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +player.yaw.toFixed(2)]); } }
   if (ghostChar && ghostData) {
     const f = runTime * 10, i = Math.floor(f), a = ghostData[i], b = ghostData[i + 1];
@@ -1921,7 +1941,7 @@ if (DEV) {
   setInterval(() => { if (!player) return; const p = player.pos; info.innerHTML = `DEV MODE · ${fps} fps<br>x ${p.x.toFixed(1)} y ${p.y.toFixed(1)} z ${p.z.toFixed(1)}<br>wishes ${found}/12 · hunters ${chasers.length} · birds ${extras ? extras.birds.length : 0}`; }, 250);
 }
 
-  if (navigator.webdriver || /[?&]devtest=1/.test(location.search)) window.__g = { look: updateLook, light: () => ({ pt: lightPt, wish: wishGlow, danger: dangerLight, moth: mothLight }), camera, scene, emblem: () => emblem, hideWorld(on) {
+  if (navigator.webdriver || /[?&]devtest=1/.test(location.search)) window.__g = { look: updateLook, route: () => route, gameOver, setRiding(v) { riding = v; }, light: () => ({ pt: lightPt, wish: wishGlow, danger: dangerLight, moth: mothLight }), camera, scene, emblem: () => emblem, hideWorld(on) {
     const vis = !on; sky.visible = vis; snow.visible = vis; seaPlane.visible = vis; chunks.forEach(c => c.visible = vis); dressing.forEach(o => o.visible = vis);
     npcs.forEach(n => n.char.root.visible = vis); creatures.forEach(c => c.group.visible = vis); starObjs.forEach(o => o.visible = vis); signs.forEach(o => o.visible = vis); hl.visible = false; parts.points.visible = vis; partsN.points.visible = vis; debris.mesh.visible = vis;
     scene.fog = on ? null : new THREE.FogExp2(0x1d1a44, .0105); scene.background = on ? new THREE.Color(0, 1, 0) : null; hemi.intensity = on ? 2.6 : 1.15; moon.intensity = on ? 2.4 : 2; hemi.color.set(on ? 0xd8dcff : 0x8090ff); hemi.groundColor.set(on ? 0x6a5a90 : 0x2a2244); window.__studio = on; bloom.enabled = !on && quality !== 'low';
